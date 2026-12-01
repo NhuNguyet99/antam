@@ -12,6 +12,7 @@
                                                      chứa sẵn số liệu – KHÔNG commit file này)
 `du-lieu.json` là file "Tải dữ liệu" ở mục Cài đặt & dữ liệu của web chính.
 """
+import base64
 import json
 import os
 import re
@@ -247,7 +248,10 @@ def build_gas():
         # trang hỏng thì hiện lỗi lên màn hình (không thấy được bảng điều khiển của trình duyệt trong khung Google)
         "<script>window.ANTAM_GAS=true;window.ghErr=function(m){var r=document.getElementById('gh-root');if(r)r.innerHTML='<div style=\"padding:24px;font:15px sans-serif;color:#b42318\"><b>Trang Giao hàng bị lỗi:</b><br>'+String(m).replace(/[<&]/g,'')+'<br><br>Chụp màn hình này gửi quản lý.</div>';};"
         "window.onerror=function(m,s,l,c){ghErr(m+' (dòng '+l+':'+c+')');};window.addEventListener('unhandledrejection',function(e){ghErr((e.reason&&(e.reason.message||e.reason))||e.reason);});</script>",
-        "<script>\n%s\ntry{Promise.resolve(GiaoHang.start(document.getElementById('gh-root'))).catch(function(e){ghErr(e&&e.message||e);});}catch(e){ghErr(e&&e.message||e);}</script>" % js,
+        # mã trang gói base64: Google xử lý lại script trong trang Apps Script làm hỏng template literal (lỗi "Unexpected identifier '$'")
+        '<script id="gh-src" type="text/plain">%s</script>' % base64.b64encode((js + "\ntry{Promise.resolve(GiaoHang.start(document.getElementById('gh-root'))).catch(function(e){ghErr(e&&e.message||e);});}catch(e){ghErr(e&&e.message||e);}").encode("utf-8")).decode("ascii"),
+        "<script>(function(){try{var b=atob(document.getElementById('gh-src').textContent.trim()),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);"
+        "var s=document.createElement('script');s.textContent=new TextDecoder('utf-8').decode(u);document.body.appendChild(s);}catch(e){ghErr(e&&e.message||e);}})();</script>",
         "</body>", "</html>", ""])
     code = read(ROOT, "giao-gas", "Code.gs")
     one = code.rstrip() + "\n\n// Trang người giao (tự tạo từ static/giao-hang.css + giao-hang.js bằng: python online/build.py --gas)\nconst GIAO_HTML = %s;\n" % json.dumps(html, ensure_ascii=False)
