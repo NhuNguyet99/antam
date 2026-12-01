@@ -1,21 +1,24 @@
-/* Giao hàng An Tâm – bản DÁN VÀO APPS SCRIPT (ngắn).
-   Phần chính nằm trong thư mục Google Drive "Giao hàng An Tâm": giao-server.js (máy chủ) và giao.html (trang người giao).
-   Sửa / nâng cấp sau này chỉ cần thay 2 tệp đó trên Drive, không phải dán lại hay triển khai lại. */
-const SERVER_ID = '1OnDz3zP728CHe0l3vK1yS2zS-9iKlC9z'; // giao-server.js
-const PAGE_ID = '1yWVSN1EfPpl5ihmCL1a0R4eWcfmjk89m';     // giao.html
+const FOLDER_ID = '1RFCKFCvZxVnw7rh_nXIUpJkio6_OnNPj';
 
 function doGet(e) { return giao_().doGet(e); }
 function api(method, path, body, token) { return giao_().api(method, path, body, token); }
 function caiDat() { return giao_().caiDat(); }
 
+function moiNhat_(ten) {
+  const it = DriveApp.getFolderById(FOLDER_ID).searchFiles("title = '" + ten + "' and trashed = false");
+  let f = null;
+  while (it.hasNext()) { const x = it.next(); if (!f || x.getDateCreated() > f.getDateCreated()) f = x; }
+  return f;
+}
 function giao_() {
   if (globalThis.__giao) return globalThis.__giao;
   const c = CacheService.getScriptCache();
-  let src = c.get('giao-src');
-  if (!src) {
-    src = DriveApp.getFileById(SERVER_ID).getBlob().getDataAsString('UTF-8');
-    try { c.put('giao-src', src, 300); } catch (err) { /* lớn quá thì đọc lại lần sau */ }
+  let src = c.get('giao-src'), page = c.get('giao-page');
+  if (!src || !page) {
+    src = moiNhat_('giao-server.js').getBlob().getDataAsString('UTF-8');
+    page = moiNhat_('giao.html').getId();
+    try { c.putAll({ 'giao-src': src, 'giao-page': page }, 300); } catch (err) {}
   }
-  globalThis.__giao = new Function('PAGE_ID', src + '\nreturn { doGet: doGet, api: api, caiDat: caiDat };')(PAGE_ID);
+  globalThis.__giao = new Function('PAGE_ID', src + '\nreturn { doGet: doGet, api: api, caiDat: caiDat };')(page);
   return globalThis.__giao;
 }

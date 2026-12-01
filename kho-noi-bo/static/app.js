@@ -113,18 +113,24 @@ async function gasSync(ask) {
     return (gasSync.last = { err: GPS_ERR[e && e.code] ? GPS_ERR[e.code].replace(/GPS An Tâm|GPS/g, 'Giao hàng trên Google') : ('Chưa đồng bộ được: ' + ((e && (e.message || e.code)) || e) + ' – tự thử lại sau 1 phút.') });
   } finally { gasSync.busy = false; }
 }
+// có thay đổi (đơn mới, sửa phân tuyến…): đồng bộ sau vài giây
+function gasSoon() {
+  if (!GAS_HERE || !gasStart.on) return;
+  clearTimeout(gasSoon.t);
+  gasSoon.t = setTimeout(() => gasSync(false).then(gasStatus), 4000);
+}
 function gasStart() {
   if (!GAS_HERE || gasStart.on) return;
   gasStart.on = true;
   setTimeout(() => gasSync(false).then(gasStatus), 8000);
-  setInterval(() => { if (document.visibilityState !== 'hidden' || Date.now() - (gasSync.last && gasSync.last.at || 0) > 5 * 60000) gasSync(false).then(gasStatus); }, 60000);
+  setInterval(() => gasSync(false).then(gasStatus), 30000);
 }
 function gasStatus() {
   const el = $('#gas-st'); if (!el) return;
   const L = gasSync.last;
   el.className = 'small ' + (L && L.err && !L.wait ? 'neg' : 'muted');
   el.textContent = !L ? 'Chưa đồng bộ lần nào trong lúc mở trang.' : L.err ? L.err
-    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi phút.`;
+    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi 30 giây và ngay khi có đơn mới.`;
 }
 async function drawGas() {
   const box = $('#g-gas'); if (!box) return;
@@ -3657,7 +3663,16 @@ function showMovedNotice() {
     <button class="gh-btn" id="mv-kho">Tôi là nhân viên kho – vào web kho</button></div>`;
   $('#mv-kho').onclick = () => { document.body.classList.remove('gh-mode'); const el = giaoRoot(); el.hidden = true; el.innerHTML = ''; bootKho(); };
 }
+// Trang gộp An Tâm mở ở Đóng hàng / Chấm công: chạy ẩn web Kho (khung ẩn) chỉ để nhận đơn Đóng hàng → phân tuyến
+// và đồng bộ với Giao hàng trên Google, không cần ai mở web Kho
+async function bootBg() {
+  try { await Backend.init(); await Backend.prepGiao(); } catch (e) { console.warn('đồng bộ nền', e); return; }
+  pullDhInbox(); Backend.watchDh(pullDhInbox);
+  Backend.onRemote(() => gasSoon());
+  gasStart();
+}
 async function boot() {
+  if (window.ANTAM_BG) return bootBg();
   if (GIAO_APP) return bootGiaoApp();
   if (GIAO_LINKED && store('mode') === 'giao') return showMovedNotice();
   if (ONLINE && !VIEW && store('mode') === 'giao') {
@@ -3781,6 +3796,7 @@ async function pullDhInbox1() {
     }
   } finally { dhBusy = false; }
   if (!got.length) return;
+  gasSoon();
   if (GIAO_APP) {
     // trang giao hàng: chỉ báo cho màn hình đang mở cập nhật, không vẽ lại trang kho (đang ẩn ở màn hình đăng nhập / người giao)
     try {

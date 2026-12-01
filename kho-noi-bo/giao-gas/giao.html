@@ -415,7 +415,7 @@ const GiaoHang = (() => {
       if (document.hidden || st.busy || st.panel || !st.token || !$('#gh-main')) return;
       const y = window.scrollY;
       loadDay(true).then(() => window.scrollTo(0, y));
-    }, 90000);
+    }, GAS ? 30000 : 90000);
   }
   function stopTimer() { if (st.timer) clearInterval(st.timer); st.timer = null; }
 

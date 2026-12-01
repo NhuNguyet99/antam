@@ -1766,7 +1766,7 @@ const Backend = (() => {
       }
     }
     if (res === 'gps') { if (method !== 'GET') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gpsApi(method, arg, body || {}); }
-    if (res === 'gas') { if (method !== 'GET' || arg === 'export') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gasApi(method, arg, body || {}); }
+    if (res === 'gas') { if (method === 'POST' && arg === 'cfg') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gasApi(method, arg, body || {}); } // đồng bộ tự động: không cần đăng nhập nhân viên
     if (res === 'deliveries' && method === 'GET') return deliveriesOf(validDate(q.date));
     if (res === 'locations' && method === 'GET') return locationsAll();
     if (res === 'tracks' && method === 'GET') return tracksOf(validDate(q.date));

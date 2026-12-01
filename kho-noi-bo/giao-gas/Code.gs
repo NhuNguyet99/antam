@@ -113,7 +113,7 @@ function cachePut_(key, tag, s, sec) {
   m[key] = tag + ':' + n;
   try { c.putAll(m, sec); } catch (e) { /* bỏ qua */ }
 }
-// tệp antam-out mới nhất (An Tâm ghi); xem lại danh sách tệp mỗi 45 giây
+// tệp antam-out mới nhất (An Tâm ghi); xem lại danh sách tệp mỗi 20 giây
 function outData_() {
   const c = CacheService.getScriptCache();
   let id = c.get('outId');
@@ -126,7 +126,7 @@ function outData_() {
     id = files[0].getId();
     // giữ 3 tệp mới nhất, bỏ các tệp cũ (đã có bản mới hơn)
     files.slice(3).forEach(f => { try { f.setTrashed(true); } catch (e) { /* tệp của người khác */ } });
-    c.put('outId', id, 45);
+    c.put('outId', id, 20);
   }
   const hit = cacheGet_('out');
   if (hit && hit.tag === id) return JSON.parse(hit.text);

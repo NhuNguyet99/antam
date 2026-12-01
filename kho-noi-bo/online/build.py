@@ -155,6 +155,7 @@ HOP_JS = r"""
     document.body.appendChild(document.getElementById(a[1]).content.cloneNode(true));
     document.title = a[0];
     a[2]();
+    if (k === 'dh' || k === 'cc') setTimeout(bg, 6000);
     // nút đổi bộ phận: web Kho thêm vào cuối menu trái, web Đóng hàng thêm vào hàng mục, Giao hàng để nút nổi nhỏ ở góc
     setTimeout(function () {
       var nav = k === 'kho' && document.getElementById('nav'), tabs = k === 'dh' && document.getElementById('tabs');
@@ -162,6 +163,19 @@ HOP_JS = r"""
       else if (tabs) { var t = document.createElement('button'); t.type = 'button'; t.textContent = '⇄ Bộ phận'; t.title = sw.title; t.onclick = function () { sw.onclick(); }; tabs.appendChild(t); }
       else sw.hidden = false;
     }, 300);
+  }
+  // Đóng hàng / Chấm công: chạy ẩn web Kho trong khung ẩn (dùng chung claude của trang) để tự nhận đơn Đóng hàng → phân tuyến
+  // và đồng bộ với Giao hàng trên Google liên tục, không cần mở web Kho
+  function bg() {
+    try {
+      var f = document.createElement('iframe');
+      f.hidden = true; f.title = 'Đồng bộ nền An Tâm'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+      f.style.cssText = 'display:none;width:0;height:0;border:0';
+      f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + document.getElementById('hop-kho').innerHTML +
+        '<script>window.claude = parent.claude; window.ANTAM_HOP = true; window.ANTAM_BG = true;<\/script>' +
+        '<script>(' + hopAppKho.toString() + ')();<\/script></body></html>';
+      document.body.appendChild(f);
+    } catch (e) { console.warn('đồng bộ nền', e); }
   }
   sw.onclick = function () { put(''); try { localStorage.setItem('mode', JSON.stringify('')); } catch (e) { /* bỏ qua */ } location.reload(); };
   var k = get();
