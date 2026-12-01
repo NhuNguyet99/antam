@@ -33,3 +33,27 @@ Kết quả đối chiếu có thêm `canh_bao: [{loai, muc_do, tieu_de, chi_tie
 - `nhap_bang_dat` (cảnh báo): mã đặt ≥ 50 có nhập sản xuất đúng y số đặt → có thể chép kế hoạch thay vì đếm.
 - `xoa_dieu_chinh` (lỗi): phiếu điều chỉnh Kho TP ngày D+1 bị xóa (đọc nhật ký `log/<D+1>`, `log/<D+2>`).
 Sốt (TPSOT001–006) đã gán mã, chỉ so số xuất.
+
+## Đối chiếu bản 2: chuỗi hàng theo khâu (từ 01/12/2026)
+
+Ngày Kho K = ngày đơn D + 1. Thực tế đi hàng:
+1. Đơn thường ngày D trên bảng Đóng hàng (không gồm đơn ⚡ đi trong ngày) là căn cứ cho ca đêm sản xuất. Phiếu nhập sản xuất lập trước 12:00 ngày K tính là ca đêm.
+2. Ca đêm làm dư. Sáng K, Kho xuất theo tuyến đúng số đơn thường. Đơn ⚡ hay đi chung chuyến sáng qua tuyến PS, hoặc qua phiếu "Xuất đơn phát sinh …" không ghi tuyến.
+3. Phần dư cộng tồn đi tiếp đơn ⚡ ngày K, rồi tuyến kebab 123 ngày K (phiếu xuất buổi chiều, tuyến `Tuyến3-kebab`, `kebabchiều(Cương)`, `Tuyến1+2(kebabđêm)`). Còn lại là tồn để hôm sau.
+4. Bánh mì kebab sản xuất ban ngày (phiếu nhập từ 12:00) nên được kiểm tra theo cả ngày.
+
+Phương trình mỗi mã: tồn đầu + SX đêm + SX ngày ± kiểm kê = xuất tuyến + xuất trong ngày + xuất tuyến 123 + xuất ngoài đơn + tồn cuối.
+
+`doi_chieu.py` kiểm tra từng khâu riêng (`khau` trong mỗi dòng, `theo_khau` cho cả ngày):
+- **Sản xuất ca đêm**: tồn đầu + SX đêm có đủ đơn thường không; có đơn mà không có phiếu nhập sản xuất (`sx_thieu`, lỗi).
+- **Xuất đơn (Đóng hàng → Kho)**: xuất tuyến + xuất trong ngày so với đơn thường + đơn ⚡ (`xuat_thieu` / `xuat_thua`). Chi tiết theo tuyến ở cảnh báo `lech_tuyen`.
+- **Tuyến 123**: xuất các tuyến kebab 123 so với đơn Tuyến 123 cùng ngày (`x123_thieu` / `x123_thua`).
+- **Kho**: tồn âm (lỗi); phiếu điều chỉnh theo kiểm kê (`kiem_ke`: hao hụt hoặc không ghi phiếu); xuất ngoài đơn (`xuat_khac`: đổi hàng, xuất lại); phiếu xuất lập trước phiếu nhập; nhập SX đêm đúng y đơn thường; phiếu điều chỉnh bị xóa.
+
+Dữ liệu cần: `khoout/<D>` (đơn thường), `khoout/<D+1>` (lấy đơn ⚡; cột GHI CHÚ có "⚡ ĐI TRONG NGÀY"), `khoout/<D+1>-t123`, toàn bộ `kho/TP/days`, `kho/TP/meta/products`, `log/<D+1>`, `log/<D+2>`.
+
+Các khóa thêm trong `map-doi-chieu.json`:
+- `tuyen_map`: tên tuyến bên Đóng hàng (hoặc mã cũ bên Kho) → mã tuyến trên phiếu xuất Kho (đuôi số phiếu). Ví dụ TỈNH OTO → ACƯỜNG, An Sương → AS, BT+GV → BTH, BOOK SHIP → YC-KHÁCH.
+- `tuyen_phat_sinh` (PS), `tuyen_123`, `gio_ca_dem`.
+
+Thêm tuyến mới thì sửa bảng này, rồi cập nhật `cfg/doi-chieu` của trang Báo cáo lỗi ({py, map}). Kết quả 25–29/11 đã chạy lại bằng bản 2.

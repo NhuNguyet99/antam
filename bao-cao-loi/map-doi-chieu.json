@@ -1,5 +1,5 @@
 {
- "ghi_chu": "Cột đơn Đóng hàng / Tuyến 123 (viết hoa, bỏ khoảng trắng khi so) → mã Kho TP; he_so = số đơn vị Kho cho 1 đơn vị đặt (cây thịt 5 kg = 5 kg Thịt KEBAB). Bánh đặc biệt (không hương, không đường, bánh tươi…) vào mã 'TP TACOS SIZE … Đặt'. Sốt (kg) chỉ so số xuất: sốt làm theo mẻ, không theo đơn từng ngày.",
+ "ghi_chu": "Cột đơn Đóng hàng / Tuyến 123 (viết hoa, bỏ khoảng trắng khi so) → mã Kho TP; he_so = số đơn vị Kho cho 1 đơn vị đặt (cây thịt 5 kg = 5 kg Thịt KEBAB). Bánh đặc biệt (không hương, không đường, bánh tươi…) vào mã 'TP TACOS SIZE … Đặt'. Sốt (kg) chỉ so số xuất: sốt làm theo mẻ, không theo đơn từng ngày. | tuyen_map: tên tuyến bên Đóng hàng (hoặc mã cũ bên Kho) → mã tuyến trên phiếu xuất Kho (đuôi số phiếu). tuyen_phat_sinh: mã tuyến Kho dùng cho đơn phát sinh / đi trong ngày. tuyen_123: mã tuyến kebab 123. gio_ca_dem: phiếu nhập sản xuất lập trước giờ này tính ca đêm.",
  "sai_lech": {
   "tuyet_doi": 2,
   "ty_le": 0.02
@@ -143,5 +143,24 @@
   "SỐT TRỨNG MUỐI": {
    "code": "TPSOT006"
   }
- }
+ },
+ "tuyen_123": [
+  "Tuyến3-kebab",
+  "kebabchiều(Cương)",
+  "Tuyến1+2(kebabđêm)"
+ ],
+ "gio_ca_dem": "12:00",
+ "tuyen_map": {
+  "TỈNH OTO": "ACƯỜNG",
+  "An Sương": "AS",
+  "ĐN - BD": "BD",
+  "BT+GV": "BTH",
+  "Quân lẻ": "CÁCQUẬNLẺ",
+  "GV+TP+TB": "GV+TB+TP",
+  "BOOK SHIP": "YC-KHÁCH",
+  "C NGÂN": "MĐEN"
+ },
+ "tuyen_phat_sinh": [
+  "PS"
+ ]
 }

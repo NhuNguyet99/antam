@@ -106,6 +106,9 @@ td.n, th.n { text-align: right; font-family: var(--f-num); font-variant-numeric:
 td .code { display: block; font: .74rem var(--f-num); color: var(--faint) }
 .dl { display: block; font-size: .76rem; font-weight: 600 } .dl.neg { color: var(--bad) } .dl.pos { color: var(--warn) } .dl.z { color: var(--faint); font-weight: 400 }
 td.why { min-width: 14em; color: var(--muted); font-size: .86rem }
+table.dc tr.whyrow td { padding-top: 0; white-space: normal; font-size: .88rem; color: var(--muted) }
+table.dc tr.whyrow ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 3px }
+table.dc tr:has(+ tr.whyrow) td { border-bottom: 0 }
 .grp-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
 details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .9rem }
 .chart svg { width: 100%; height: auto; display: block }
@@ -120,7 +123,7 @@ details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600
   table.dc tr:last-child { border-bottom: 0 }
   table.dc td { padding: 0; border: 0; text-align: left }
   table.dc td:first-child, table.dc td.why { grid-column: 1 / -1 }
-  table.dc td.n::before { content: attr(data-l); display: block; font: 600 .66rem var(--f-ui); text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
+  table.dc td.n::before { white-space: normal; overflow-wrap: anywhere; content: attr(data-l); display: block; font: 600 .66rem var(--f-ui); text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
   table.dc td.why { min-width: 0 }
 }
 @media (prefers-reduced-motion: no-preference) { .tile, .day { transition: border-color .15s, background .15s } }
@@ -156,7 +159,9 @@ details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600
   const S = { tab: 'tong-quan', runs: [], run: '', dc: [], day: '', db: null };
 
   /* ---------- đánh giá đối chiếu ---------- */
-  const DG = { ton_am: ['Tồn âm', 'loi'], thieu_hang: ['Thiếu hàng', 'loi'], xuat_thieu: ['Xuất thiếu', 'canh_bao'], xuat_thua: ['Xuất thừa', 'canh_bao'], bu_ton: ['Bù bằng tồn', 'canh_bao'], dung: ['Đúng', 'ok'] };
+  const DG = { ton_am: ['Tồn âm', 'loi'], thieu_hang: ['Thiếu hàng', 'loi'], sx_thieu: ['Sản xuất thiếu', 'loi'], xuat_thieu: ['Xuất thiếu', 'canh_bao'], xuat_thua: ['Xuất thừa', 'canh_bao'],
+    x123_thieu: ['Tuyến 123 thiếu', 'canh_bao'], x123_thua: ['Tuyến 123 thừa', 'canh_bao'], kiem_ke: ['Kiểm kê lệch', 'canh_bao'], xuat_khac: ['Xuất ngoài đơn', 'canh_bao'], bu_ton: ['Bù bằng tồn', 'canh_bao'], dung: ['Đúng', 'ok'] };
+  const KHAU = { san_xuat: 'Sản xuất ca đêm', xuat_don: 'Xuất đơn (Đóng hàng → Kho)', tuyen_123: 'Tuyến 123', kho: 'Kho: tồn, kiểm kê, xuất ngoài đơn' };
   const lvOfRow = x => x.danh_gia ? (DG[x.danh_gia] || [, 'ok'])[1] : (['thieu', 'thua'].includes(x.sx) || x.xk !== 'khop') ? 'canh_bao' : 'ok';
   function dcStat(r) {
     const rows = r.rows || [], cb = r.canh_bao || [];
@@ -255,33 +260,58 @@ details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600
         <td class="why">${x.danh_gia ? `<span class="pill p-${(DG[x.danh_gia] || [, 'ok'])[1]}">${(DG[x.danh_gia] || [x.danh_gia])[0]}</span> ` : ''}${esc(x.danh_gia === 'dung' ? (x.danh_gia_text || '').replace(/^Đúng ?/, '') : x.danh_gia_text || '')}</td></tr>`).join('')}
       </tbody></table></div>`;
   }
+  // bản 2: chuỗi hàng từng mã – tồn đầu + sản xuất → đơn thường → đơn trong ngày → tuyến 123 → tồn cuối
+  const pair = (d, x, l) => { const k = Math.abs(x - d) > Math.max(2, Math.abs(d) * 0.02); return `<td class="n" data-l="${l}">${fmt(d)} <span class="muted">/</span> <b>${fmt(x)}</b>${k ? `<span class="dl ${x < d ? 'neg' : 'pos'}">${sg(x - d)}</span>` : ''}</td>`; };
+  function dcTable2(rows) {
+    return `<div class="tw"><table class="dc"><thead><tr><th>Sản phẩm</th><th class="n">Tồn đầu</th><th class="n">SX đêm</th><th class="n">SX ngày</th><th class="n">Đơn thường / xuất</th><th class="n">Dư sau đơn thường</th><th class="n">Trong ngày đơn / xuất</th><th class="n">Tuyến 123 đơn / xuất</th><th class="n">Ngoài đơn</th><th class="n">Kiểm kê</th><th class="n">Tồn cuối</th></tr></thead><tbody>
+      ${rows.map(x => `<tr><td><b>${esc(x.ten || x.code)}</b><span class="code">${esc(x.code)}${x.dvt ? ' · ' + esc(x.dvt) : ''}</span></td>
+        <td class="n" data-l="Tồn đầu">${fmt(x.ton_dau)}</td><td class="n" data-l="SX đêm">${fmt(x.sx_dem)}</td><td class="n" data-l="SX ngày">${fmt(x.sx_ngay)}</td>
+        ${pair(x.dat_thuong, x.x_tuyen, 'Thường đơn/xuất')}
+        <td class="n" data-l="Dư sau thường"><b style="${x.du_sau_don_thuong < 0 ? 'color:var(--bad)' : ''}">${fmt(x.du_sau_don_thuong)}</b></td>
+        ${pair(x.dat_tn, x.x_tn, 'Trong ngày')}${pair(x.dat_123, x.x_123, 'Tuyến 123')}
+        <td class="n" data-l="Ngoài đơn">${x.x_khac ? fmt(x.x_khac) : ''}</td><td class="n" data-l="Kiểm kê">${x.kiem_ke ? `<b style="color:var(--bad)">${sg(x.kiem_ke)}</b>` : ''}</td>
+        <td class="n" data-l="Tồn cuối"><b style="${x.ton_cuoi < 0 ? 'color:var(--bad)' : ''}">${fmt(x.ton_cuoi)}</b></td></tr>
+        ${(x.khau || []).length ? `<tr class="whyrow"><td colspan="11"><ul>${x.khau.map(k => `<li><span class="pill p-${esc(k.muc_do)}">${esc((DG[k.k] || [k.k])[0])}</span> ${esc(k.text)}</li>`).join('')}</ul></td></tr>` : ''}`).join('')}
+      </tbody></table></div>`;
+  }
+  function khauCards(r) {
+    const by = {}; (r.theo_khau || []).forEach(k => { by[k.khau] = k; });
+    return `<div class="kpis">${Object.keys(KHAU).map(k => { const e = by[k], lv = !e ? 'ok' : e.loi ? 'loi' : 'canh_bao';
+      return `<div class="kpi ${lv}"><b>${e ? (e.loi || e.canh_bao) : '✓'}</b><span><b style="font-size:inherit">${esc(KHAU[k])}</b><br>${!e ? 'khớp' : [e.loi ? e.loi + ' lỗi' : '', e.canh_bao ? e.canh_bao + ' cần xem' : ''].filter(Boolean).join(', ')}${e && e.ma && e.ma.length ? ': ' + esc(e.ma.slice(0, 3).join(', ')) + (e.ma.length > 3 ? '…' : '') : ''}</span></div>`; }).join('')}</div>`;
+  }
   function viewDoiChieu() {
     if (!S.dc.length) return '<div class="empty"><b>Chưa có đối chiếu nào</b><span>Agent so đơn Đóng hàng với Kho lúc 7:23 (chốt) và 17:23 (tạm tính) mỗi ngày.</span></div>';
     const r = S.dc.find(x => x.id === S.day) || chotNew(), st = dcStat(r), ton = !!r.co_ton, rows = r.rows || [];
-    const g = k => rows.filter(x => lvOfRow(x) === k);
+    const g = k => rows.filter(x => lvOfRow(x) === k), tb = list => r.v === 2 ? dcTable2(list) : dcTable(list, ton);
     const src = (r.nguon_dh || []).map(n => `${/t123/.test(n.ma) ? 'Tuyến 123' : 'Đóng hàng'} sửa lúc ${at(n.at)}`).join(' · ');
     return `<div class="stack">
       <div class="days" role="group" aria-label="Chọn ngày đơn">${S.dc.slice(0, 31).map(d => { const s = dcStat(d);
         return `<button type="button" class="day" data-day="${esc(d.id)}" aria-pressed="${d.id === r.id}"><b><span class="dot ${s.lv}"></span>${esc(dmy(d.dh_ngay))}</b><small>${d.chot ? (s.sai ? s.sai + ' sai' : s.xem ? s.xem + ' cần xem' : 'khớp') : 'tạm tính'}</small></button>`; }).join('')}</div>
       <section class="card"><header><h2>Đơn ${esc(dmy(r.dh_ngay))} → Kho ${esc(dmy(r.kho_ngay))}</h2>
           <span><span class="pill ${r.chot ? 'p-ok' : 'p-tam'}">${r.chot ? 'Đã chốt' : 'Tạm tính, Kho còn đang làm'}</span> <span class="muted small">chạy lúc ${esc(at(r.at))}</span></span></header>
-        <div class="kpis">
+        ${r.v === 2 ? khauCards(r) : `<div class="kpis">
           <div class="kpi"><b>${st.n}</b><span>mã đối chiếu</span></div>
           <div class="kpi ${st.sai ? 'loi' : 'ok'}"><b>${st.sai}</b><span>sai (tồn âm, thiếu hàng)</span></div>
           <div class="kpi ${st.xem ? 'canh_bao' : 'ok'}"><b>${st.xem}</b><span>cần xem</span></div>
           <div class="kpi ok"><b>${st.dung}</b><span>đúng</span></div>
           <div class="kpi ${st.cbl ? 'loi' : st.cb ? 'canh_bao' : 'ok'}"><b>${st.cb}</b><span>cảnh báo cách ghi sổ</span></div>
-        </div>
+        </div>`}
+        ${r.v === 2 && r.tom_tat ? `<p class="small">${esc(r.tom_tat)}</p>` : ''}
         ${r.nhan_xet ? `<div class="note"><span class="lbl">Nhận xét của agent</span><p>${esc(r.nhan_xet)}</p></div>` : ''}
         <p class="small muted">${esc(src || 'Không có đơn Đóng hàng')}${r.phieu_cho_duyet ? ` · <b>${+r.phieu_cho_duyet} phiếu Kho chờ duyệt chưa tính</b>` : ''}</p></section>
-      ${g('loi').length ? `<section class="stack"><div class="grp-h"><span class="pill p-loi">Sai – cần xử lý</span><span class="muted small">${g('loi').length} mã</span></div>${dcTable(g('loi'), ton)}</section>` : ''}
-      ${g('canh_bao').length ? `<section class="stack"><div class="grp-h"><span class="pill p-canh_bao">Cần xem</span><span class="muted small">${g('canh_bao').length} mã · xuất khác số đặt hoặc sản xuất thiếu được tồn bù</span></div>${dcTable(g('canh_bao'), ton)}</section>` : ''}
+      ${g('loi').length ? `<section class="stack"><div class="grp-h"><span class="pill p-loi">Sai – cần xử lý</span><span class="muted small">${g('loi').length} mã</span></div>${tb(g('loi'))}</section>` : ''}
+      ${g('canh_bao').length ? `<section class="stack"><div class="grp-h"><span class="pill p-canh_bao">Cần xem</span><span class="muted small">${g('canh_bao').length} mã · ${r.v === 2 ? 'xuất khác đơn, tuyến 123 lệch, kiểm kê lệch, xuất ngoài đơn' : 'xuất khác số đặt hoặc sản xuất thiếu được tồn bù'}</span></div>${tb(g('canh_bao'))}</section>` : ''}
       ${(r.canh_bao || []).length ? `<section class="stack"><div class="grp-h"><h3>Cách ghi sổ Kho ${esc(dmy(r.kho_ngay))}</h3><span class="muted small">phiếu ghi theo kế hoạch thay vì số thực sẽ che phần giao thiếu</span></div>
         ${rowsHtml(r.canh_bao.slice().sort(bySev), false)}</section>` : ''}
-      ${g('ok').length ? `<details class="fold"><summary>${g('ok').length} mã đúng (bấm để xem)</summary><div style="margin-top:8px">${dcTable(g('ok'), ton)}</div></details>` : ''}
+      ${g('ok').length ? `<details class="fold"><summary>${g('ok').length} mã đúng (bấm để xem)</summary><div style="margin-top:8px">${tb(g('ok'))}</div></details>` : ''}
       ${(r.chua_ma || []).length ? `<section class="card"><header><h3>Cột đơn chưa gán mã Kho</h3><span class="pill p-canh_bao">${r.chua_ma.length} cột</span></header>
         <p class="small">${r.chua_ma.map(c => `${esc(c.cot)}: <b class="num">${fmt(c.sl)}</b>`).join(' · ')}</p></section>` : ''}
-      <details class="fold"><summary>Cách đọc bảng đối chiếu</summary><div class="help" style="margin-top:8px">
+      ${r.v === 2 ? `<details class="fold" open><summary>Cách đọc bảng đối chiếu (chuỗi hàng)</summary><div class="help" style="margin-top:8px">
+        <span><b>Đi hàng thực tế</b>: ca đêm sản xuất dư hơn <i>đơn thường</i> ngày ${esc(dmy(r.dh_ngay))} (bảng Đóng hàng, không gồm đơn ⚡ đi trong ngày); sáng ${esc(dmy(r.kho_ngay))} xuất theo tuyến đúng số đơn thường; phần dư + tồn đi tiếp <i>đơn ⚡ trong ngày</i> ${esc(dmy(r.kho_ngay))}, rồi <i>tuyến 123</i>; còn lại là tồn cuối để hôm sau.</span>
+        <span><b>Mỗi mã</b>: tồn đầu + SX đêm + SX ngày ± kiểm kê = xuất tuyến + xuất trong ngày + xuất tuyến 123 + xuất ngoài đơn + tồn cuối. Ô "đơn / xuất": số trước là đơn trên bảng Đóng hàng, số sau (đậm) là phiếu xuất Kho, số nhỏ là chênh.</span>
+        <span><b>Sai ở khâu</b>: <i>Sản xuất ca đêm</i> = tồn đầu + SX đêm không đủ đơn thường (bánh mì kebab làm ban ngày thì so cả ngày), hoặc có đơn mà không có phiếu nhập sản xuất. <i>Xuất đơn</i> = xuất tuyến + xuất trong ngày khác đơn thường + đơn trong ngày (đơn ⚡ hay đi chung chuyến sáng qua tuyến PS nên so tổng; bảng "xuất tuyến khác đơn" chỉ ra tuyến nào). <i>Tuyến 123</i> = xuất các tuyến kebab 123 khác đơn Tuyến 123 cùng ngày. <i>Kho</i> = tồn âm, phiếu điều chỉnh theo kiểm kê (hao hụt / không ghi phiếu), xuất ngoài đơn (đổi hàng, xuất lại).</span>
+        <span>Lệch khi chênh quá 2 đơn vị và quá 2% số đơn. Tên tuyến Đóng hàng → mã tuyến Kho, mã tuyến 123 và tuyến đơn phát sinh sửa trong bảng gán mã của tác vụ đối chiếu.</span></div></details>` : ''}
+      <details class="fold"${r.v === 2 ? ' hidden' : ''}><summary>Cách đọc bảng đối chiếu</summary><div class="help" style="margin-top:8px">
         <span><b>Đặt</b>: tổng số trên bảng Đóng hàng + Tuyến 123 của ngày đơn, quy ra mã Kho thành phẩm (cây thịt 5/12/18 kg tính ra kg; bánh không hương, không đường, bánh tươi… vào mã "… Đặt").</span>
         <span><b>Nhập SX</b>, <b>Xuất</b>: phiếu nhập từ sản xuất và phiếu xuất của Kho thành phẩm ngày hôm sau; số nhỏ bên dưới là chênh so với đặt. Phiếu chờ duyệt / bị từ chối không tính.</span>
         <span><b>Tồn đầu / tồn cuối</b>: tồn Kho TP đầu và cuối ngày Kho, như báo cáo tồn của web Kho.</span>
