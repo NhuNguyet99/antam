@@ -20,7 +20,10 @@ const MAPS_URL = /^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?goog
 const PHOTO_REF = /^(?:[ad]:[A-Za-z0-9_-]{4,64}|g:[A-Za-z0-9_-]{10,80})$/;
 
 function doGet() {
-  const html = typeof GIAO_HTML === 'string' ? GIAO_HTML : HtmlService.createHtmlOutputFromFile('giao').getContent();
+  // bản 1 tệp có sẵn GIAO_HTML; bản dán ngắn (Dan-Vao-Apps-Script.gs) đọc trang từ tệp giao.html trong thư mục Drive (PAGE_ID)
+  const html = typeof GIAO_HTML === 'string' ? GIAO_HTML
+    : typeof PAGE_ID === 'string' && PAGE_ID ? DriveApp.getFileById(PAGE_ID).getBlob().getDataAsString('UTF-8')
+    : HtmlService.createHtmlOutputFromFile('giao').getContent();
   return HtmlService.createHtmlOutput(html).setTitle('Giao hàng An Tâm')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }

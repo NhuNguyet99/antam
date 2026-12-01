@@ -15,11 +15,12 @@ web Kho An Tâm (claude.ai, đang mở, kết nối Google Drive)  ──mỗi p
 |---|---|
 | `Code.gs` | máy chủ Apps Script: `doGet`, `caiDat`, `api` (đăng nhập, tuyến, giao, ảnh, vị trí, hành trình) |
 | `giao.html` | trang người giao (tự tạo từ `static/giao-hang.css` + `giao-hang.js`) |
-| `Giao-Hang-An-Tam.gs` | **bản 1 tệp để dán** = Code.gs + giao.html. Tạo lại: `python online/build.py --gas` |
+| `Dan-Vao-Apps-Script.gs` | **bản ngắn để dán (khuyên dùng)**: đọc `giao-server.js` (= Code.gs) và `giao.html` từ thư mục Drive. Nâng cấp = thay 2 tệp trên Drive, không phải triển khai lại (chờ tối đa 5 phút) |
+| `Giao-Hang-An-Tam.gs` | bản 1 tệp (79KB, dễ bị cắt khi dán trên điện thoại) = Code.gs + giao.html. Tạo lại: `python online/build.py --gas` |
 
 ## Cài một lần (chủ tài khoản Google có kết nối Google Drive ở claude.ai)
 
-1. https://script.google.com › **Dự án mới** › xóa code mẫu › dán toàn bộ `Giao-Hang-An-Tam.gs` › 💾 Lưu.
+1. https://script.google.com › **Dự án mới** › xóa code mẫu › dán toàn bộ `Dan-Vao-Apps-Script.gs` (khoảng 20 dòng) › 💾 Lưu.
 2. Thư mục Drive "Giao hàng An Tâm" + `giao-in.json` đã tạo sẵn, mã đã gắn trong code (`FOLDER_ID`, `IN_FILE_ID`) và đã điền vào An Tâm – không cần chạy `caiDat`.
 3. **Triển khai › Tùy chọn triển khai mới › Ứng dụng web**: Thực thi dưới dạng **Tôi**, Người có quyền truy cập **Bất kỳ ai** › Triển khai › sao chép URL `…/exec`.
 4. An Tâm › **Kho** › **Cài đặt & dữ liệu** › 🌐 **Giao hàng trên Google**: dán link + mã kết nối › **Lưu** › **↻ Đồng bộ ngay** (claude.ai hỏi cho dùng Google Drive › Cho phép).
