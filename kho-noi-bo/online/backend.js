@@ -135,6 +135,7 @@ const Backend = (() => {
     track: (d, id) => dbx().doc(`kho/TP/hanhtrinh/${d}-${id}`),
     anh: id => dbx().doc(`kho/TP/anh/${id}`),
     gps: () => dbx().doc('config/gps'),
+    gas: () => dbx().doc('config/gas'),
     logs: () => dbx().collection('log'),
     logDay: d => dbx().doc('log/' + d),
     notice: sid => dbx().doc('notice/' + sid), // thông báo cho từng tài khoản nhân viên
@@ -973,6 +974,106 @@ const Backend = (() => {
     }
     throw new ApiError(404, 'Không có chức năng này');
   }
+  /* ---------------------------------------------------------- Giao hàng trên Google (Apps Script, không cần claude.ai)
+     Trang Giao hàng chạy bằng Google Apps Script (thư mục kho-noi-bo/giao-gas). Trang An Tâm này (máy có kết nối Google Drive, đang mở)
+     mỗi phút: xuất tuyến, đơn, tài khoản giao hàng ra tệp antam-out-<giờ>.json trong thư mục Drive "Giao hàng An Tâm" (static/app.js gasSync);
+     đọc tệp giao-in.json (trang Google ghi: đã giao / không giao, vị trí khách, hành trình, ảnh) rồi gộp vào dữ liệu ở đây.
+     config/gas {url: link …/exec, folder, inFile, pm: {mã ảnh Drive: ref ảnh ở đây}, push: {at, n}, pull: {at, mod, n}} */
+  async function gasCfg() { try { return docData(await ref.gas().get()) || {}; } catch (e) { throw dbError(e); } }
+  const GAS_ID = /^[A-Za-z0-9_-]{10,80}$/;
+  async function gasExport() {
+    const drv = drivers(), out = { v: 1, at: nowStr(), drivers: {}, days: {}, deliveries: {}, locations: await locationsAll() };
+    Object.entries(drv).forEach(([id, d]) => { if (d && d.pin) out.drivers[id] = { nick: d.nick || '', name: d.name || '', phone: d.phone || '', active: d.active !== false, pin: d.pin, salt: d.salt || '' }; });
+    const t = today(), from = vnDay(Date.now() / 1000 - 3 * 86400), to = vnDay(Date.now() / 1000 + 2 * 86400);
+    const dates = Array.from(new Set(Object.values(st.docs.TP || {}).filter(x => x && x.kind === 'routing' && x.date >= from && x.date <= to).map(x => x.date))).sort();
+    for (const d of dates) {
+      const per = {};
+      let cols = [];
+      Object.keys(out.drivers).forEach(id => { const { data, routes } = myRoutes(id, d, drv); if (data) cols = data.cols || cols; if (routes.length) per[id] = routes; });
+      if (Object.keys(per).length) { out.days[d] = { cols, per }; out.deliveries[d] = await deliveriesOf(d); }
+    }
+    void t;
+    return out;
+  }
+  async function gasApi(method, action, body) {
+    const g = await gasCfg();
+    if (method === 'GET' && !action) return { url: g.url || '', folder: g.folder || '', inFile: g.inFile || '', push: g.push || null, pull: g.pull || null };
+    if (method === 'GET' && action === 'export') { await ensureGiaoData(); return gasExport(); }
+    if (method !== 'POST') throw new ApiError(405, 'Sai phương thức');
+    if (action === 'cfg') {
+      const url = text(body.url).replace(/[?#].*$/, ''), code = text(body.code);
+      if (url && !(/^https:\/\/script\.google\.com\/[^\s"'<>?#]+$/.test(url) && url.length < 400)) throw new ApiError(400, 'Link phải là link "Ứng dụng web" của Apps Script: https://script.google.com/macros/s/…/exec');
+      const [folder, inFile] = code.split('.');
+      if (code && !(GAS_ID.test(folder || '') && GAS_ID.test(inFile || ''))) throw new ApiError(400, 'Mã kết nối không đúng – sao chép lại dòng "Mã kết nối" trong Apps Script (chạy hàm caiDat)');
+      await mergeInto(ref.gas(), { url, folder: folder || '', inFile: inFile || '' }, { pm: {} });
+      await log('Cài đặt Giao hàng trên Google', url, '', 'TP');
+      return { ok: true };
+    }
+    if (action === 'mark') {
+      const patch = {};
+      if (body.push) patch.push = { at: nowStr(), n: Number(body.push.n) || 0 };
+      if (body.pull) patch.pull = { at: nowStr(), mod: text(body.pull.mod), n: Number(body.pull.n) || 0 };
+      if (Object.keys(patch).length) await mergeInto(ref.gas(), patch, { pm: {} });
+      return { ok: true };
+    }
+    if (action === 'photo') { // ảnh người giao chụp trên trang Google (tệp Drive) → lưu vào kho ảnh của trang này
+      const gid = text(body.gid);
+      if (!GAS_ID.test(gid)) throw new ApiError(400, 'Mã ảnh không đúng');
+      if ((g.pm || {})[gid]) return { ref: g.pm[gid] };
+      const r = await savePhoto(text(body.date) || today(), text(body.key), text(body.data));
+      await mergeInto(ref.gas(), { pm: { [gid]: r } }, { pm: {} });
+      return { ref: r };
+    }
+    if (action === 'import') { // nội dung giao-in.json của trang Google
+      const S = body.state || {}, pm = g.pm || {}, drv = drivers(), need = new Set();
+      let n = 0;
+      const mapPhotos = list => { const outp = []; for (const x of list || []) { const r = text(x); if (PHOTO_REF.test(r)) outp.push(r); else if (/^g:/.test(r)) { if (pm[r.slice(2)]) outp.push(pm[r.slice(2)]); else { need.add(r.slice(2)); return null; } } } return outp; };
+      for (const [d, m] of Object.entries(S.deliveries || {})) {
+        try { validDate(d); } catch (e) { continue; }
+        const cur = await deliveriesOf(d), patch = {};
+        for (const [key, rec] of Object.entries(m || {})) {
+          if (!rec || !rec.at || !drv[rec.driver]) continue;
+          const old = cur[key];
+          if (old && text(old.at) >= text(rec.at)) continue;
+          if (!rec.status) { if (old) patch[key] = null; continue; }
+          const photos = mapPhotos(rec.photos);
+          if (!photos) continue; // chờ chép ảnh xong lần sau
+          patch[key] = { status: rec.status === 'ok' ? 'ok' : 'fail', note: text(rec.note).slice(0, 300), at: text(rec.at), driver: rec.driver, route: text(rec.route),
+            name: text(rec.name), photos: photos.slice(0, 6), gps: cleanGps(rec.gps), qua: 'google' };
+        }
+        if (Object.keys(patch).length) { await mergeInto(ref.giao(d), { d: patch }, { date: d }); n += Object.keys(patch).length; }
+      }
+      const locs = await locationsAll(), lp = {};
+      for (const [key, rec] of Object.entries(S.locations || {})) {
+        if (!rec || !rec.at || !drv[rec.driver]) continue;
+        const old = locs[key];
+        if (old && text(old.at) >= text(rec.at)) continue;
+        if (rec.clear) { if (old) lp[key] = null; continue; }
+        const gg = cleanGps(rec) || (MAPS_URL.test(text(rec.url)) ? { lat: null, lng: null, acc: null, url: text(rec.url) } : null);
+        if (gg) lp[key] = Object.assign(gg, { name: text(rec.name), driver: rec.driver, at: text(rec.at) });
+      }
+      if (Object.keys(lp).length) { await mergeInto(ref.vitri(), { v: lp }, { v: {} }); n += Object.keys(lp).length; }
+      for (const [k, rec] of Object.entries(S.tracks || {})) {
+        const d = text(rec && rec.date), id = text(rec && rec.driver);
+        if (!d || !drv[id]) continue;
+        try { validDate(d); } catch (e) { continue; }
+        const r = ref.track(d, id);
+        let old;
+        try { old = docData(await r.get()) || {}; } catch (e) { throw dbError(e); }
+        if (text(old.at) >= text(rec.at)) continue;
+        const m = new Map((old.pts || []).map(p => [p[0], p]));
+        cleanPts(rec.pts).forEach(p => m.set(p[0], p));
+        let pts = Array.from(m.values()).sort((a, b) => a[0] - b[0]);
+        while (pts.length > TRACK_MAX) pts = pts.filter((p, i) => i % 2 === 0 || i === pts.length - 1);
+        const live_ = MAPS_URL.test(text(rec.live)) ? text(rec.live) : '';
+        await write(() => r.set({ date: d, driver: id, name: (drv[id] || {}).name || (drv[id] || {}).nick || '', pts, live: live_, liveAt: live_ ? text(rec.liveAt) : '', on: !!rec.on, at: text(rec.at), gps: 'google' }));
+        n++;
+        void k;
+      }
+      return { ok: true, n, need: Array.from(need).slice(0, 20) };
+    }
+    throw new ApiError(404, 'Không có chức năng này');
+  }
   async function tracksOf(d) {
     if (VIEW) return [];
     const ids = Object.keys(drivers());
@@ -1665,6 +1766,7 @@ const Backend = (() => {
       }
     }
     if (res === 'gps') { if (method !== 'GET') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gpsApi(method, arg, body || {}); }
+    if (res === 'gas') { if (method !== 'GET' || arg === 'export') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gasApi(method, arg, body || {}); }
     if (res === 'deliveries' && method === 'GET') return deliveriesOf(validDate(q.date));
     if (res === 'locations' && method === 'GET') return locationsAll();
     if (res === 'tracks' && method === 'GET') return tracksOf(validDate(q.date));

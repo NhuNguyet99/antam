@@ -6,6 +6,8 @@
                                                      người giao + quản lý phân tuyến, dữ liệu riêng, không có phần kho)
     python online/build.py --hop                  -> online/an-tam.html         (trang gộp An Tâm: Đóng hàng + Kho + Giao hàng
                                                      chung 1 kho dữ liệu – đăng lên trang Kho An Tâm)
+    python online/build.py --gas                  -> giao-gas/giao.html + giao-gas/Giao-Hang-An-Tam.gs (trang Giao hàng chạy bằng
+                                                     Google Apps Script: người giao không cần tài khoản claude.ai)
     python online/build.py --view du-lieu.json    -> online/kho-antam-xem.html  (trang xem công khai, chỉ xem,
                                                      chứa sẵn số liệu – KHÔNG commit file này)
 `du-lieu.json` là file "Tải dữ liệu" ở mục Cài đặt & dữ liệu của web chính.
@@ -221,7 +223,29 @@ def build_hop():
     ])
 
 
+def build_gas():
+    """Trang người giao cho Google Apps Script (giao-gas/Code.gs gọi qua google.script.run.api)."""
+    css, js = read(ROOT, "static", "giao-hang.css"), read(ROOT, "static", "giao-hang.js")
+    html = "\n".join([
+        "<!DOCTYPE html>", '<html lang="vi">', "<head>", '<base target="_top">', '<meta charset="utf-8">',
+        '<meta name="theme-color" content="#0f6e5a">', "<style>%s</style>" % css, "</head>",
+        '<body class="gh-mode">', '<div id="gh-root"></div>',
+        "<script>window.ANTAM_GAS=true;\n%s\nGiaoHang.start(document.getElementById('gh-root'));</script>" % js,
+        "</body>", "</html>", ""])
+    code = read(ROOT, "giao-gas", "Code.gs")
+    one = code.rstrip() + "\n\n// Trang người giao (tự tạo từ static/giao-hang.css + giao-hang.js bằng: python online/build.py --gas)\nconst GIAO_HTML = %s;\n" % json.dumps(html, ensure_ascii=False)
+    return html, one
+
+
 def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "--gas":
+        html, one = build_gas()
+        for name, body in (("giao.html", html), ("Giao-Hang-An-Tam.gs", one)):
+            out = os.path.join(ROOT, "giao-gas", name)
+            with open(out, "w", encoding="utf-8") as f:
+                f.write(body)
+            print("Đã tạo %s (%d KB)" % (out, len(body.encode("utf-8")) // 1024))
+        return
     if len(sys.argv) >= 2 and sys.argv[1] == "--hop":
         page, out = build_hop(), os.path.join(HERE, "an-tam.html")
     elif len(sys.argv) >= 2 and sys.argv[1] == "--giao":

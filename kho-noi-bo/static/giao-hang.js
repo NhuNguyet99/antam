@@ -6,6 +6,8 @@
    Bản chạy máy chủ: trang /giao-hang gọi /api/gh/…; bản online: chạy trong trang Kho An Tâm, gọi Backend.handle. */
 const GiaoHang = (() => {
   const ONLINE = !!window.ANTAM_ONLINE;
+  // bản Google Apps Script (thư mục giao-gas): người giao vào link Google, không cần tài khoản claude.ai
+  const GAS = !!window.ANTAM_GAS && !!(window.google && google.script && google.script.run);
   const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   const FAIL_REASONS = ['Khách vắng nhà', 'Khách hẹn giao lại', 'Khách không nhận', 'Sai địa chỉ / SĐT', 'Hết hàng trên xe'];
   const st = { token: '', driver: null, date: '', data: null, days: [], filter: 'all', search: '', panel: null, busy: 0, root: null, onExit: null, timer: null };
@@ -46,6 +48,15 @@ const GiaoHang = (() => {
   }
 
   async function call(method, path, body) {
+    if (GAS) {
+      const r = await new Promise((resolve, reject) => google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(e => reject(new Error(/network|mạng|NetworkError/i.test(String(e && e.message || e)) ? 'Mất kết nối – kiểm tra mạng rồi bấm ↻.' : 'Lỗi trang giao hàng: ' + ((e && e.message) || e))))
+        .api(method, path, body === undefined ? null : body, st.token || ''));
+      const x = JSON.parse(r || '{}');
+      if (x.error) { const err = new Error(x.error); err.status = x.status; throw err; }
+      return x.data;
+    }
     if (ONLINE) {
       try { return await Backend.handle(method, '/gh/' + path, body, { token: st.token }); } catch (e) {
         const err = new Error(e.message || String(e)); err.status = e.status; throw err;
@@ -338,7 +349,7 @@ const GiaoHang = (() => {
     $$('input[data-pick]', box).forEach(inp => inp.onchange = () => pickPhotos(inp.dataset.pick, inp.files));
     $$('input[data-add]', box).forEach(inp => inp.onchange = () => addPhotos(inp.dataset.add, inp.files));
     $$('img[data-ref]', box).forEach(img => {
-      photoSrc(img.dataset.ref).then(src => { if (src) img.src = src; else img.alt = '(không tải được ảnh)'; });
+      photoSrc(img.dataset.ref).then(src => { if (src) img.src = src; else img.alt = GAS && !/^g:/.test(img.dataset.ref) ? '(ảnh xem ở web kho)' : '(không tải được ảnh)'; });
       img.onclick = () => { if (img.src) viewPhoto(img.src); };
     });
   }
@@ -630,6 +641,12 @@ const GiaoHang = (() => {
 
   /* ---------------------------------------------------------- ảnh giao hàng */
   async function photoSrc(ref) {
+    if (GAS) {
+      if (!/^g:/.test(ref)) return '';
+      if (!photoSrc.c) photoSrc.c = {};
+      if (!photoSrc.c[ref]) photoSrc.c[ref] = call('GET', 'photo?ref=' + encodeURIComponent(ref)).then(r => (r && r.src) || '', () => { delete photoSrc.c[ref]; return ''; });
+      return photoSrc.c[ref];
+    }
     if (ONLINE) { try { return await Backend.photoUrl(ref); } catch (e) { return ''; } }
     return '/api/gh/photo?ref=' + encodeURIComponent(ref) + '&t=' + encodeURIComponent(st.token);
   }

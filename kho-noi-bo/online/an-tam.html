@@ -4786,6 +4786,7 @@ const Backend = (() => {
     track: (d, id) => dbx().doc(`kho/TP/hanhtrinh/${d}-${id}`),
     anh: id => dbx().doc(`kho/TP/anh/${id}`),
     gps: () => dbx().doc('config/gps'),
+    gas: () => dbx().doc('config/gas'),
     logs: () => dbx().collection('log'),
     logDay: d => dbx().doc('log/' + d),
     notice: sid => dbx().doc('notice/' + sid), // thông báo cho từng tài khoản nhân viên
@@ -5624,6 +5625,106 @@ const Backend = (() => {
     }
     throw new ApiError(404, 'Không có chức năng này');
   }
+  /* ---------------------------------------------------------- Giao hàng trên Google (Apps Script, không cần claude.ai)
+     Trang Giao hàng chạy bằng Google Apps Script (thư mục kho-noi-bo/giao-gas). Trang An Tâm này (máy có kết nối Google Drive, đang mở)
+     mỗi phút: xuất tuyến, đơn, tài khoản giao hàng ra tệp antam-out-<giờ>.json trong thư mục Drive "Giao hàng An Tâm" (static/app.js gasSync);
+     đọc tệp giao-in.json (trang Google ghi: đã giao / không giao, vị trí khách, hành trình, ảnh) rồi gộp vào dữ liệu ở đây.
+     config/gas {url: link …/exec, folder, inFile, pm: {mã ảnh Drive: ref ảnh ở đây}, push: {at, n}, pull: {at, mod, n}} */
+  async function gasCfg() { try { return docData(await ref.gas().get()) || {}; } catch (e) { throw dbError(e); } }
+  const GAS_ID = /^[A-Za-z0-9_-]{10,80}$/;
+  async function gasExport() {
+    const drv = drivers(), out = { v: 1, at: nowStr(), drivers: {}, days: {}, deliveries: {}, locations: await locationsAll() };
+    Object.entries(drv).forEach(([id, d]) => { if (d && d.pin) out.drivers[id] = { nick: d.nick || '', name: d.name || '', phone: d.phone || '', active: d.active !== false, pin: d.pin, salt: d.salt || '' }; });
+    const t = today(), from = vnDay(Date.now() / 1000 - 3 * 86400), to = vnDay(Date.now() / 1000 + 2 * 86400);
+    const dates = Array.from(new Set(Object.values(st.docs.TP || {}).filter(x => x && x.kind === 'routing' && x.date >= from && x.date <= to).map(x => x.date))).sort();
+    for (const d of dates) {
+      const per = {};
+      let cols = [];
+      Object.keys(out.drivers).forEach(id => { const { data, routes } = myRoutes(id, d, drv); if (data) cols = data.cols || cols; if (routes.length) per[id] = routes; });
+      if (Object.keys(per).length) { out.days[d] = { cols, per }; out.deliveries[d] = await deliveriesOf(d); }
+    }
+    void t;
+    return out;
+  }
+  async function gasApi(method, action, body) {
+    const g = await gasCfg();
+    if (method === 'GET' && !action) return { url: g.url || '', folder: g.folder || '', inFile: g.inFile || '', push: g.push || null, pull: g.pull || null };
+    if (method === 'GET' && action === 'export') { await ensureGiaoData(); return gasExport(); }
+    if (method !== 'POST') throw new ApiError(405, 'Sai phương thức');
+    if (action === 'cfg') {
+      const url = text(body.url).replace(/[?#].*$/, ''), code = text(body.code);
+      if (url && !(/^https:\/\/script\.google\.com\/[^\s"'<>?#]+$/.test(url) && url.length < 400)) throw new ApiError(400, 'Link phải là link "Ứng dụng web" của Apps Script: https://script.google.com/macros/s/…/exec');
+      const [folder, inFile] = code.split('.');
+      if (code && !(GAS_ID.test(folder || '') && GAS_ID.test(inFile || ''))) throw new ApiError(400, 'Mã kết nối không đúng – sao chép lại dòng "Mã kết nối" trong Apps Script (chạy hàm caiDat)');
+      await mergeInto(ref.gas(), { url, folder: folder || '', inFile: inFile || '' }, { pm: {} });
+      await log('Cài đặt Giao hàng trên Google', url, '', 'TP');
+      return { ok: true };
+    }
+    if (action === 'mark') {
+      const patch = {};
+      if (body.push) patch.push = { at: nowStr(), n: Number(body.push.n) || 0 };
+      if (body.pull) patch.pull = { at: nowStr(), mod: text(body.pull.mod), n: Number(body.pull.n) || 0 };
+      if (Object.keys(patch).length) await mergeInto(ref.gas(), patch, { pm: {} });
+      return { ok: true };
+    }
+    if (action === 'photo') { // ảnh người giao chụp trên trang Google (tệp Drive) → lưu vào kho ảnh của trang này
+      const gid = text(body.gid);
+      if (!GAS_ID.test(gid)) throw new ApiError(400, 'Mã ảnh không đúng');
+      if ((g.pm || {})[gid]) return { ref: g.pm[gid] };
+      const r = await savePhoto(text(body.date) || today(), text(body.key), text(body.data));
+      await mergeInto(ref.gas(), { pm: { [gid]: r } }, { pm: {} });
+      return { ref: r };
+    }
+    if (action === 'import') { // nội dung giao-in.json của trang Google
+      const S = body.state || {}, pm = g.pm || {}, drv = drivers(), need = new Set();
+      let n = 0;
+      const mapPhotos = list => { const outp = []; for (const x of list || []) { const r = text(x); if (PHOTO_REF.test(r)) outp.push(r); else if (/^g:/.test(r)) { if (pm[r.slice(2)]) outp.push(pm[r.slice(2)]); else { need.add(r.slice(2)); return null; } } } return outp; };
+      for (const [d, m] of Object.entries(S.deliveries || {})) {
+        try { validDate(d); } catch (e) { continue; }
+        const cur = await deliveriesOf(d), patch = {};
+        for (const [key, rec] of Object.entries(m || {})) {
+          if (!rec || !rec.at || !drv[rec.driver]) continue;
+          const old = cur[key];
+          if (old && text(old.at) >= text(rec.at)) continue;
+          if (!rec.status) { if (old) patch[key] = null; continue; }
+          const photos = mapPhotos(rec.photos);
+          if (!photos) continue; // chờ chép ảnh xong lần sau
+          patch[key] = { status: rec.status === 'ok' ? 'ok' : 'fail', note: text(rec.note).slice(0, 300), at: text(rec.at), driver: rec.driver, route: text(rec.route),
+            name: text(rec.name), photos: photos.slice(0, 6), gps: cleanGps(rec.gps), qua: 'google' };
+        }
+        if (Object.keys(patch).length) { await mergeInto(ref.giao(d), { d: patch }, { date: d }); n += Object.keys(patch).length; }
+      }
+      const locs = await locationsAll(), lp = {};
+      for (const [key, rec] of Object.entries(S.locations || {})) {
+        if (!rec || !rec.at || !drv[rec.driver]) continue;
+        const old = locs[key];
+        if (old && text(old.at) >= text(rec.at)) continue;
+        if (rec.clear) { if (old) lp[key] = null; continue; }
+        const gg = cleanGps(rec) || (MAPS_URL.test(text(rec.url)) ? { lat: null, lng: null, acc: null, url: text(rec.url) } : null);
+        if (gg) lp[key] = Object.assign(gg, { name: text(rec.name), driver: rec.driver, at: text(rec.at) });
+      }
+      if (Object.keys(lp).length) { await mergeInto(ref.vitri(), { v: lp }, { v: {} }); n += Object.keys(lp).length; }
+      for (const [k, rec] of Object.entries(S.tracks || {})) {
+        const d = text(rec && rec.date), id = text(rec && rec.driver);
+        if (!d || !drv[id]) continue;
+        try { validDate(d); } catch (e) { continue; }
+        const r = ref.track(d, id);
+        let old;
+        try { old = docData(await r.get()) || {}; } catch (e) { throw dbError(e); }
+        if (text(old.at) >= text(rec.at)) continue;
+        const m = new Map((old.pts || []).map(p => [p[0], p]));
+        cleanPts(rec.pts).forEach(p => m.set(p[0], p));
+        let pts = Array.from(m.values()).sort((a, b) => a[0] - b[0]);
+        while (pts.length > TRACK_MAX) pts = pts.filter((p, i) => i % 2 === 0 || i === pts.length - 1);
+        const live_ = MAPS_URL.test(text(rec.live)) ? text(rec.live) : '';
+        await write(() => r.set({ date: d, driver: id, name: (drv[id] || {}).name || (drv[id] || {}).nick || '', pts, live: live_, liveAt: live_ ? text(rec.liveAt) : '', on: !!rec.on, at: text(rec.at), gps: 'google' }));
+        n++;
+        void k;
+      }
+      return { ok: true, n, need: Array.from(need).slice(0, 20) };
+    }
+    throw new ApiError(404, 'Không có chức năng này');
+  }
   async function tracksOf(d) {
     if (VIEW) return [];
     const ids = Object.keys(drivers());
@@ -6316,6 +6417,7 @@ const Backend = (() => {
       }
     }
     if (res === 'gps') { if (method !== 'GET') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gpsApi(method, arg, body || {}); }
+    if (res === 'gas') { if (method !== 'GET' || arg === 'export') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gasApi(method, arg, body || {}); }
     if (res === 'deliveries' && method === 'GET') return deliveriesOf(validDate(q.date));
     if (res === 'locations' && method === 'GET') return locationsAll();
     if (res === 'tracks' && method === 'GET') return tracksOf(validDate(q.date));
@@ -6693,6 +6795,8 @@ const Backend = (() => {
    Bản chạy máy chủ: trang /giao-hang gọi /api/gh/…; bản online: chạy trong trang Kho An Tâm, gọi Backend.handle. */
 const GiaoHang = (() => {
   const ONLINE = !!window.ANTAM_ONLINE;
+  // bản Google Apps Script (thư mục giao-gas): người giao vào link Google, không cần tài khoản claude.ai
+  const GAS = !!window.ANTAM_GAS && !!(window.google && google.script && google.script.run);
   const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   const FAIL_REASONS = ['Khách vắng nhà', 'Khách hẹn giao lại', 'Khách không nhận', 'Sai địa chỉ / SĐT', 'Hết hàng trên xe'];
   const st = { token: '', driver: null, date: '', data: null, days: [], filter: 'all', search: '', panel: null, busy: 0, root: null, onExit: null, timer: null };
@@ -6733,6 +6837,15 @@ const GiaoHang = (() => {
   }
 
   async function call(method, path, body) {
+    if (GAS) {
+      const r = await new Promise((resolve, reject) => google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(e => reject(new Error(/network|mạng|NetworkError/i.test(String(e && e.message || e)) ? 'Mất kết nối – kiểm tra mạng rồi bấm ↻.' : 'Lỗi trang giao hàng: ' + ((e && e.message) || e))))
+        .api(method, path, body === undefined ? null : body, st.token || ''));
+      const x = JSON.parse(r || '{}');
+      if (x.error) { const err = new Error(x.error); err.status = x.status; throw err; }
+      return x.data;
+    }
     if (ONLINE) {
       try { return await Backend.handle(method, '/gh/' + path, body, { token: st.token }); } catch (e) {
         const err = new Error(e.message || String(e)); err.status = e.status; throw err;
@@ -7025,7 +7138,7 @@ const GiaoHang = (() => {
     $$('input[data-pick]', box).forEach(inp => inp.onchange = () => pickPhotos(inp.dataset.pick, inp.files));
     $$('input[data-add]', box).forEach(inp => inp.onchange = () => addPhotos(inp.dataset.add, inp.files));
     $$('img[data-ref]', box).forEach(img => {
-      photoSrc(img.dataset.ref).then(src => { if (src) img.src = src; else img.alt = '(không tải được ảnh)'; });
+      photoSrc(img.dataset.ref).then(src => { if (src) img.src = src; else img.alt = GAS && !/^g:/.test(img.dataset.ref) ? '(ảnh xem ở web kho)' : '(không tải được ảnh)'; });
       img.onclick = () => { if (img.src) viewPhoto(img.src); };
     });
   }
@@ -7317,6 +7430,12 @@ const GiaoHang = (() => {
 
   /* ---------------------------------------------------------- ảnh giao hàng */
   async function photoSrc(ref) {
+    if (GAS) {
+      if (!/^g:/.test(ref)) return '';
+      if (!photoSrc.c) photoSrc.c = {};
+      if (!photoSrc.c[ref]) photoSrc.c[ref] = call('GET', 'photo?ref=' + encodeURIComponent(ref)).then(r => (r && r.src) || '', () => { delete photoSrc.c[ref]; return ''; });
+      return photoSrc.c[ref];
+    }
     if (ONLINE) { try { return await Backend.photoUrl(ref); } catch (e) { return ''; } }
     return '/api/gh/photo?ref=' + encodeURIComponent(ref) + '&t=' + encodeURIComponent(st.token);
   }
@@ -7451,6 +7570,111 @@ async function gpsPull(ask) {
   } catch (e) {
     return (gpsPull.last = { err: GPS_ERR[e && e.code] || ('Chưa đọc được GPS: ' + ((e && (e.code || e.message)) || e) + ' – thử lại sau.') });
   } finally { gpsPull.busy = false; }
+}
+/* ---- Giao hàng trên Google (Apps Script, thư mục giao-gas): người giao vào link Google, không cần tài khoản claude.ai.
+   Trang này (đang mở, kết nối Google Drive của người xem) mỗi phút: đọc giao-in.json (kết quả giao) → gộp vào dữ liệu;
+   xuất tuyến / đơn / tài khoản giao hàng ra antam-out-<giờ>.json trong thư mục Drive "Giao hàng An Tâm" (chỉ khi có thay đổi). */
+const GAS_HERE = GPS_HERE;
+const b64text = b64 => new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), c => c.charCodeAt(0)));
+function strHash(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; }
+async function gasSync(ask) {
+  if (!GAS_HERE || gasSync.busy) return gasSync.last;
+  gasSync.busy = true;
+  try {
+    const cfg = await api('GET', '/gas');
+    if (!cfg.folder || !cfg.inFile) return (gasSync.last = { err: 'Chưa nhập mã kết nối của trang Giao hàng trên Google.', wait: true });
+    const mcp = await claude.use('mcp');
+    if (!mcp) return (gasSync.last = { err: 'Trang này chưa dùng được Google Drive.' });
+    if (!ask) {
+      const perm = await claude.use('permissions');
+      const stt = perm ? await perm.state('mcp:' + GPS_DRIVE).catch(() => 'unavailable') : 'unavailable';
+      if (stt !== 'granted') return (gasSync.last = { err: stt === 'denied' ? GPS_ERR.not_in_manifest : 'Bấm "Đồng bộ ngay" (lần đầu claude.ai hỏi cho phép dùng Google Drive).', wait: true });
+    }
+    const tool = (name, args) => mcp.callTool(GPS_DRIVE, name, args, { cache: false }).then(r => r.payload || {});
+    let n = 0, pushed = 0;
+    // 1) kết quả giao từ trang Google
+    const meta = await tool('get_file_metadata', { fileId: cfg.inFile, excludeContentSnippets: true });
+    if (ask || gasSync.need || !meta.modifiedTime || meta.modifiedTime !== gasSync.mod) {
+      const state = JSON.parse(b64text((await tool('download_file_content', { fileId: cfg.inFile })).content) || '{}');
+      let r = await api('POST', '/gas/import', { state });
+      n += r.n || 0;
+      if ((r.need || []).length) {
+        for (const gid of r.need.slice(0, 6)) {
+          const info = (state.photos || {})[gid] || {};
+          const dl = await tool('download_file_content', { fileId: gid });
+          await api('POST', '/gas/photo', { gid, date: info.date || '', key: info.key || '', data: 'data:image/jpeg;base64,' + String(dl.content || '') });
+        }
+        r = await api('POST', '/gas/import', { state });
+        n += r.n || 0;
+      }
+      gasSync.need = (r.need || []).length > 0;
+      gasSync.mod = meta.modifiedTime;
+      if (n) await api('POST', '/gas/mark', { pull: { mod: meta.modifiedTime || '', n } });
+    }
+    // 2) tuyến, đơn, tài khoản giao hàng cho trang Google (chỉ ghi khi có thay đổi)
+    const ex = await api('GET', '/gas/export');
+    const h = strHash(JSON.stringify(Object.assign({}, ex, { at: '' })));
+    if (h !== gasSync.hash) {
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '');
+      const f = await tool('create_file', { title: 'antam-out-' + stamp + '.json', parentId: cfg.folder, textContent: JSON.stringify(ex), contentMimeType: 'application/json', disableConversionToGoogleType: true });
+      // bỏ tệp cũ do trang này tạo (trang Google luôn đọc tệp mới nhất)
+      if (gasSync.prev) tool('trash_file', { fileId: gasSync.prev }).catch(() => {});
+      gasSync.prev = f.id || ''; gasSync.hash = h; pushed = 1;
+      await api('POST', '/gas/mark', { push: { n: Object.keys(ex.days || {}).length } });
+    }
+    return (gasSync.last = { err: '', at: Date.now(), n, pushed, total: ((gasSync.last && gasSync.last.total) || 0) + n });
+  } catch (e) {
+    return (gasSync.last = { err: GPS_ERR[e && e.code] ? GPS_ERR[e.code].replace(/GPS An Tâm|GPS/g, 'Giao hàng trên Google') : ('Chưa đồng bộ được: ' + ((e && (e.message || e.code)) || e) + ' – tự thử lại sau 1 phút.') });
+  } finally { gasSync.busy = false; }
+}
+function gasStart() {
+  if (!GAS_HERE || gasStart.on) return;
+  gasStart.on = true;
+  setTimeout(() => gasSync(false).then(gasStatus), 8000);
+  setInterval(() => { if (document.visibilityState !== 'hidden' || Date.now() - (gasSync.last && gasSync.last.at || 0) > 5 * 60000) gasSync(false).then(gasStatus); }, 60000);
+}
+function gasStatus() {
+  const el = $('#gas-st'); if (!el) return;
+  const L = gasSync.last;
+  el.className = 'small ' + (L && L.err && !L.wait ? 'neg' : 'muted');
+  el.textContent = !L ? 'Chưa đồng bộ lần nào trong lúc mở trang.' : L.err ? L.err
+    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi phút.`;
+}
+async function drawGas() {
+  const box = $('#g-gas'); if (!box) return;
+  const g = await guard(() => api('GET', '/gas'));
+  if (!g || !document.body.contains(box)) return;
+  const t = s => (s ? esc(s.at || '') : 'chưa có');
+  box.innerHTML = `<h3>🌐 Giao hàng trên Google – người giao không cần tài khoản claude.ai</h3>
+    <p class="small" style="margin-top:0">Người giao mở <b>link trang Giao hàng trên Google</b>, đăng nhập bằng <b>nick + mã PIN</b> như cũ (tài khoản giao hàng), xem tuyến của mình,
+    báo đã giao / không giao kèm ảnh, lưu vị trí khách và bật GPS hành trình ngay trên trang đó. Trang này (khi đang mở trên máy có kết nối Google Drive)
+    tự đồng bộ 2 chiều mỗi phút qua thư mục Drive <b>Giao hàng An Tâm</b>: gửi tuyến, đơn cho trang Google và nhận kết quả giao về.
+</p>
+    <details><summary><b>Cài đặt lần đầu (chủ tài khoản Google, ~5 phút)</b></summary><ol class="small">
+      <li>Vào <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com › Dự án mới</a>, xóa code mẫu, dán toàn bộ tệp <b>Giao-Hang-An-Tam.gs</b> (Claude gửi), bấm 💾 Lưu.</li>
+      <li>Chọn hàm <b>caiDat</b> › ▶ <b>Chạy</b> › cho phép quyền Google Drive. Ở <b>Nhật ký thực thi</b> sao chép dòng <b>Mã kết nối</b>.</li>
+      <li><b>Triển khai › Tùy chọn triển khai mới › Ứng dụng web</b>: Thực thi dưới dạng <b>Tôi</b>, Người có quyền truy cập <b>Bất kỳ ai</b> › Triển khai › sao chép URL …/exec.</li>
+      <li>Dán link và mã kết nối vào 2 ô trên › <b>Lưu</b> › <b>Đồng bộ ngay</b> (claude.ai hỏi cho dùng Google Drive › Cho phép).</li>
+      <li>Gửi link cho người giao qua Zalo. Mỗi người đăng nhập bằng nick + mã PIN ở <b>Tài khoản giao hàng</b>.</li></ol></details>
+    <div class="toolbar"><label class="field grow">Link trang Giao hàng trên Google (Ứng dụng web …/exec)<input id="gas-url" value="${esc(g.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="field grow">Mã kết nối (Apps Script › chạy hàm caiDat › dòng "Mã kết nối")<input id="gas-code" value="${esc(g.folder && g.inFile ? g.folder + '.' + g.inFile : '')}" placeholder="mãThưMục.mãTệp"></label>
+      <button class="btn" id="gas-save">Lưu</button></div>
+    ${g.url ? `<div class="toolbar" style="align-items:center"><code style="word-break:break-all">${esc(g.url)}</code><button class="btn sm" id="gas-copy">Sao chép link gửi người giao</button></div>` : ''}
+    <div class="toolbar" style="align-items:center"><button class="btn primary" id="gas-sync">↻ Đồng bộ ngay</button><span class="small" id="gas-st"></span></div>
+    <p class="hint">Lần gửi tuyến gần nhất: ${t(g.push)} · lần nhận kết quả gần nhất: ${t(g.pull)}. Chỉ đồng bộ khi có ít nhất 1 máy đang mở web Kho (tài khoản có kết nối Google Drive
+    vào được thư mục Giao hàng An Tâm). Nên để web Kho mở trên máy tính ở kho trong giờ giao hàng.</p>`;
+  gasStatus();
+  $('#gas-save', box).onclick = () => guard(async () => {
+    await api('POST', '/gas/cfg', { url: $('#gas-url', box).value.trim(), code: $('#gas-code', box).value.trim() });
+    toast('Đã lưu cài đặt Giao hàng trên Google'); drawGas();
+  });
+  const cp = $('#gas-copy', box);
+  if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(g.url); toast('Đã sao chép link – gửi cho người giao qua Zalo'); } catch (e) { toast('Hãy tự bôi đen và sao chép link'); } };
+  $('#gas-sync', box).onclick = async () => {
+    const b = $('#gas-sync', box); b.disabled = true; $('#gas-st', box).textContent = 'Đang đồng bộ…';
+    const r = await gasSync(true); b.disabled = false; gasStatus();
+    if (r && !r.err) { toast(`Đã đồng bộ${r.n ? ` – nhận ${r.n} kết quả giao` : ''}${r.pushed ? ' – đã gửi tuyến mới' : ''}`); drawGas(); }
+  };
 }
 const WH_LABEL = { TP: 'Kho thành phẩm - hàng hóa', NVL: 'Kho nguyên vật liệu' };
 const TYPE_LABEL = { N: 'Nhập', X: 'Xuất', D: 'Điều chỉnh' };
@@ -9920,12 +10144,13 @@ async function viewRoutes(main) {
 /* ============================================================ Cài đặt & dữ liệu */
 async function viewSettings(main) {
   if (GIAO_APP) return viewGiaoSettings(main);
+  setTimeout(drawGas, 0);
   setTitle('Cài đặt & dữ liệu');
   const s = S.meta.settings;
   const W = S.meta.warehouse;
   const lines = a => (a || []).join('\n');
   const cnt = S.meta.counts[S.wh] || 0;
-  main.innerHTML = `
+  main.innerHTML = (GAS_HERE && S.wh === 'TP' && can('taixe') ? '<div class="card" id="g-gas"><h3>🌐 Giao hàng trên Google</h3><p class="muted">Đang tải…</p></div>' : '') + `
     <div class="card"><h3>Nhập dữ liệu từ file Excel vào <span class="wh-badge">${esc(W.name)}</span></h3>
       <p class="small">Chọn file Excel quản lý <b>${esc(W.name)}</b> (.xlsx). Web lấy: <b>Danh mục hàng</b>, số dư ban đầu / tồn tối thiểu (sheet Nhập Xuất Tồn),
       toàn bộ <b>Sổ Nhập Xuất</b> (gom theo Số phiếu)${S.wh === 'NVL' ? ' và <b>KH Ngày</b> (kế hoạch mua hàng)' : ' và <b>Danh mục tuyến</b>'}.
@@ -11004,6 +11229,7 @@ async function bootKho() {
   checkNotices();
   pullDhInbox();
   Backend.watchDh(pullDhInbox);
+  if (!VIEW && Backend.canWrite !== false && can('taixe')) gasStart();
 }
 
 /* ============================================================ nhận đơn hàng từ web Đóng hàng An Tâm */

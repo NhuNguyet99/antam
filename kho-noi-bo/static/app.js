@@ -57,6 +57,111 @@ async function gpsPull(ask) {
     return (gpsPull.last = { err: GPS_ERR[e && e.code] || ('Chưa đọc được GPS: ' + ((e && (e.code || e.message)) || e) + ' – thử lại sau.') });
   } finally { gpsPull.busy = false; }
 }
+/* ---- Giao hàng trên Google (Apps Script, thư mục giao-gas): người giao vào link Google, không cần tài khoản claude.ai.
+   Trang này (đang mở, kết nối Google Drive của người xem) mỗi phút: đọc giao-in.json (kết quả giao) → gộp vào dữ liệu;
+   xuất tuyến / đơn / tài khoản giao hàng ra antam-out-<giờ>.json trong thư mục Drive "Giao hàng An Tâm" (chỉ khi có thay đổi). */
+const GAS_HERE = GPS_HERE;
+const b64text = b64 => new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), c => c.charCodeAt(0)));
+function strHash(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; }
+async function gasSync(ask) {
+  if (!GAS_HERE || gasSync.busy) return gasSync.last;
+  gasSync.busy = true;
+  try {
+    const cfg = await api('GET', '/gas');
+    if (!cfg.folder || !cfg.inFile) return (gasSync.last = { err: 'Chưa nhập mã kết nối của trang Giao hàng trên Google.', wait: true });
+    const mcp = await claude.use('mcp');
+    if (!mcp) return (gasSync.last = { err: 'Trang này chưa dùng được Google Drive.' });
+    if (!ask) {
+      const perm = await claude.use('permissions');
+      const stt = perm ? await perm.state('mcp:' + GPS_DRIVE).catch(() => 'unavailable') : 'unavailable';
+      if (stt !== 'granted') return (gasSync.last = { err: stt === 'denied' ? GPS_ERR.not_in_manifest : 'Bấm "Đồng bộ ngay" (lần đầu claude.ai hỏi cho phép dùng Google Drive).', wait: true });
+    }
+    const tool = (name, args) => mcp.callTool(GPS_DRIVE, name, args, { cache: false }).then(r => r.payload || {});
+    let n = 0, pushed = 0;
+    // 1) kết quả giao từ trang Google
+    const meta = await tool('get_file_metadata', { fileId: cfg.inFile, excludeContentSnippets: true });
+    if (ask || gasSync.need || !meta.modifiedTime || meta.modifiedTime !== gasSync.mod) {
+      const state = JSON.parse(b64text((await tool('download_file_content', { fileId: cfg.inFile })).content) || '{}');
+      let r = await api('POST', '/gas/import', { state });
+      n += r.n || 0;
+      if ((r.need || []).length) {
+        for (const gid of r.need.slice(0, 6)) {
+          const info = (state.photos || {})[gid] || {};
+          const dl = await tool('download_file_content', { fileId: gid });
+          await api('POST', '/gas/photo', { gid, date: info.date || '', key: info.key || '', data: 'data:image/jpeg;base64,' + String(dl.content || '') });
+        }
+        r = await api('POST', '/gas/import', { state });
+        n += r.n || 0;
+      }
+      gasSync.need = (r.need || []).length > 0;
+      gasSync.mod = meta.modifiedTime;
+      if (n) await api('POST', '/gas/mark', { pull: { mod: meta.modifiedTime || '', n } });
+    }
+    // 2) tuyến, đơn, tài khoản giao hàng cho trang Google (chỉ ghi khi có thay đổi)
+    const ex = await api('GET', '/gas/export');
+    const h = strHash(JSON.stringify(Object.assign({}, ex, { at: '' })));
+    if (h !== gasSync.hash) {
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '');
+      const f = await tool('create_file', { title: 'antam-out-' + stamp + '.json', parentId: cfg.folder, textContent: JSON.stringify(ex), contentMimeType: 'application/json', disableConversionToGoogleType: true });
+      // bỏ tệp cũ do trang này tạo (trang Google luôn đọc tệp mới nhất)
+      if (gasSync.prev) tool('trash_file', { fileId: gasSync.prev }).catch(() => {});
+      gasSync.prev = f.id || ''; gasSync.hash = h; pushed = 1;
+      await api('POST', '/gas/mark', { push: { n: Object.keys(ex.days || {}).length } });
+    }
+    return (gasSync.last = { err: '', at: Date.now(), n, pushed, total: ((gasSync.last && gasSync.last.total) || 0) + n });
+  } catch (e) {
+    return (gasSync.last = { err: GPS_ERR[e && e.code] ? GPS_ERR[e.code].replace(/GPS An Tâm|GPS/g, 'Giao hàng trên Google') : ('Chưa đồng bộ được: ' + ((e && (e.message || e.code)) || e) + ' – tự thử lại sau 1 phút.') });
+  } finally { gasSync.busy = false; }
+}
+function gasStart() {
+  if (!GAS_HERE || gasStart.on) return;
+  gasStart.on = true;
+  setTimeout(() => gasSync(false).then(gasStatus), 8000);
+  setInterval(() => { if (document.visibilityState !== 'hidden' || Date.now() - (gasSync.last && gasSync.last.at || 0) > 5 * 60000) gasSync(false).then(gasStatus); }, 60000);
+}
+function gasStatus() {
+  const el = $('#gas-st'); if (!el) return;
+  const L = gasSync.last;
+  el.className = 'small ' + (L && L.err && !L.wait ? 'neg' : 'muted');
+  el.textContent = !L ? 'Chưa đồng bộ lần nào trong lúc mở trang.' : L.err ? L.err
+    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi phút.`;
+}
+async function drawGas() {
+  const box = $('#g-gas'); if (!box) return;
+  const g = await guard(() => api('GET', '/gas'));
+  if (!g || !document.body.contains(box)) return;
+  const t = s => (s ? esc(s.at || '') : 'chưa có');
+  box.innerHTML = `<h3>🌐 Giao hàng trên Google – người giao không cần tài khoản claude.ai</h3>
+    <p class="small" style="margin-top:0">Người giao mở <b>link trang Giao hàng trên Google</b>, đăng nhập bằng <b>nick + mã PIN</b> như cũ (tài khoản giao hàng), xem tuyến của mình,
+    báo đã giao / không giao kèm ảnh, lưu vị trí khách và bật GPS hành trình ngay trên trang đó. Trang này (khi đang mở trên máy có kết nối Google Drive)
+    tự đồng bộ 2 chiều mỗi phút qua thư mục Drive <b>Giao hàng An Tâm</b>: gửi tuyến, đơn cho trang Google và nhận kết quả giao về.
+</p>
+    <details><summary><b>Cài đặt lần đầu (chủ tài khoản Google, ~5 phút)</b></summary><ol class="small">
+      <li>Vào <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com › Dự án mới</a>, xóa code mẫu, dán toàn bộ tệp <b>Giao-Hang-An-Tam.gs</b> (Claude gửi), bấm 💾 Lưu.</li>
+      <li>Chọn hàm <b>caiDat</b> › ▶ <b>Chạy</b> › cho phép quyền Google Drive. Ở <b>Nhật ký thực thi</b> sao chép dòng <b>Mã kết nối</b>.</li>
+      <li><b>Triển khai › Tùy chọn triển khai mới › Ứng dụng web</b>: Thực thi dưới dạng <b>Tôi</b>, Người có quyền truy cập <b>Bất kỳ ai</b> › Triển khai › sao chép URL …/exec.</li>
+      <li>Dán link và mã kết nối vào 2 ô trên › <b>Lưu</b> › <b>Đồng bộ ngay</b> (claude.ai hỏi cho dùng Google Drive › Cho phép).</li>
+      <li>Gửi link cho người giao qua Zalo. Mỗi người đăng nhập bằng nick + mã PIN ở <b>Tài khoản giao hàng</b>.</li></ol></details>
+    <div class="toolbar"><label class="field grow">Link trang Giao hàng trên Google (Ứng dụng web …/exec)<input id="gas-url" value="${esc(g.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="field grow">Mã kết nối (Apps Script › chạy hàm caiDat › dòng "Mã kết nối")<input id="gas-code" value="${esc(g.folder && g.inFile ? g.folder + '.' + g.inFile : '')}" placeholder="mãThưMục.mãTệp"></label>
+      <button class="btn" id="gas-save">Lưu</button></div>
+    ${g.url ? `<div class="toolbar" style="align-items:center"><code style="word-break:break-all">${esc(g.url)}</code><button class="btn sm" id="gas-copy">Sao chép link gửi người giao</button></div>` : ''}
+    <div class="toolbar" style="align-items:center"><button class="btn primary" id="gas-sync">↻ Đồng bộ ngay</button><span class="small" id="gas-st"></span></div>
+    <p class="hint">Lần gửi tuyến gần nhất: ${t(g.push)} · lần nhận kết quả gần nhất: ${t(g.pull)}. Chỉ đồng bộ khi có ít nhất 1 máy đang mở web Kho (tài khoản có kết nối Google Drive
+    vào được thư mục Giao hàng An Tâm). Nên để web Kho mở trên máy tính ở kho trong giờ giao hàng.</p>`;
+  gasStatus();
+  $('#gas-save', box).onclick = () => guard(async () => {
+    await api('POST', '/gas/cfg', { url: $('#gas-url', box).value.trim(), code: $('#gas-code', box).value.trim() });
+    toast('Đã lưu cài đặt Giao hàng trên Google'); drawGas();
+  });
+  const cp = $('#gas-copy', box);
+  if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(g.url); toast('Đã sao chép link – gửi cho người giao qua Zalo'); } catch (e) { toast('Hãy tự bôi đen và sao chép link'); } };
+  $('#gas-sync', box).onclick = async () => {
+    const b = $('#gas-sync', box); b.disabled = true; $('#gas-st', box).textContent = 'Đang đồng bộ…';
+    const r = await gasSync(true); b.disabled = false; gasStatus();
+    if (r && !r.err) { toast(`Đã đồng bộ${r.n ? ` – nhận ${r.n} kết quả giao` : ''}${r.pushed ? ' – đã gửi tuyến mới' : ''}`); drawGas(); }
+  };
+}
 const WH_LABEL = { TP: 'Kho thành phẩm - hàng hóa', NVL: 'Kho nguyên vật liệu' };
 const TYPE_LABEL = { N: 'Nhập', X: 'Xuất', D: 'Điều chỉnh' };
 const TYPE_PREFIX = { N: 'PNK', X: 'PXK', D: 'DCK' };
@@ -2525,12 +2630,13 @@ async function viewRoutes(main) {
 /* ============================================================ Cài đặt & dữ liệu */
 async function viewSettings(main) {
   if (GIAO_APP) return viewGiaoSettings(main);
+  setTimeout(drawGas, 0);
   setTitle('Cài đặt & dữ liệu');
   const s = S.meta.settings;
   const W = S.meta.warehouse;
   const lines = a => (a || []).join('\n');
   const cnt = S.meta.counts[S.wh] || 0;
-  main.innerHTML = `
+  main.innerHTML = (GAS_HERE && S.wh === 'TP' && can('taixe') ? '<div class="card" id="g-gas"><h3>🌐 Giao hàng trên Google</h3><p class="muted">Đang tải…</p></div>' : '') + `
     <div class="card"><h3>Nhập dữ liệu từ file Excel vào <span class="wh-badge">${esc(W.name)}</span></h3>
       <p class="small">Chọn file Excel quản lý <b>${esc(W.name)}</b> (.xlsx). Web lấy: <b>Danh mục hàng</b>, số dư ban đầu / tồn tối thiểu (sheet Nhập Xuất Tồn),
       toàn bộ <b>Sổ Nhập Xuất</b> (gom theo Số phiếu)${S.wh === 'NVL' ? ' và <b>KH Ngày</b> (kế hoạch mua hàng)' : ' và <b>Danh mục tuyến</b>'}.
@@ -3609,6 +3715,7 @@ async function bootKho() {
   checkNotices();
   pullDhInbox();
   Backend.watchDh(pullDhInbox);
+  if (!VIEW && Backend.canWrite !== false && can('taixe')) gasStart();
 }
 
 /* ============================================================ nhận đơn hàng từ web Đóng hàng An Tâm */
