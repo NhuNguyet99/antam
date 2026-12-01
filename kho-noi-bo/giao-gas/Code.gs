@@ -8,6 +8,9 @@
      giao-in.json          trang này ghi: kết quả giao, vị trí khách, hành trình, ảnh (tệp ảnh trong thư mục con "anh").
                            An Tâm đọc tệp này mỗi phút rồi gộp vào dữ liệu kho.
    Cài đặt: xem README.md (chạy hàm caiDat 1 lần, triển khai Ứng dụng web: Thực thi dưới dạng Tôi, Bất kỳ ai). */
+// thư mục Drive "Giao hàng An Tâm" và tệp giao-in.json đã tạo sẵn (caiDat chỉ cần khi muốn tạo thư mục khác)
+const FOLDER_ID = '1RFCKFCvZxVnw7rh_nXIUpJkio6_OnNPj';
+const IN_FILE_ID = '18-QM5PcdO0On5eNCEjP4LlLMwz3HIZJO';
 const TZ = 'Asia/Ho_Chi_Minh';
 const KEEP_DAYS = 7;       // giữ kết quả giao / ảnh 7 ngày trong giao-in.json (An Tâm đã chép về)
 const TRACK_DAYS = 2;      // hành trình giữ hôm nay + hôm qua
@@ -27,9 +30,9 @@ function doGet() {
 function caiDat() {
   const P = PropertiesService.getScriptProperties();
   let folder = null, inFile = null;
-  try { folder = DriveApp.getFolderById(P.getProperty('folder')); if (folder.isTrashed()) folder = null; } catch (e) { folder = null; }
+  try { folder = DriveApp.getFolderById(P.getProperty('folder') || FOLDER_ID); if (folder.isTrashed()) folder = null; } catch (e) { folder = null; }
   if (!folder) { folder = DriveApp.createFolder('Giao hàng An Tâm'); P.setProperty('folder', folder.getId()); }
-  try { inFile = DriveApp.getFileById(P.getProperty('inFile')); if (inFile.isTrashed()) inFile = null; } catch (e) { inFile = null; }
+  try { inFile = DriveApp.getFileById(P.getProperty('inFile') || IN_FILE_ID); if (inFile.isTrashed()) inFile = null; } catch (e) { inFile = null; }
   if (!inFile) {
     inFile = folder.createFile('giao-in.json', JSON.stringify(emptyState_()), 'application/json');
     P.setProperty('inFile', inFile.getId());
@@ -83,7 +86,7 @@ function cleanPts_(a) {
 /* ------------------------------------------------ đọc / ghi dữ liệu */
 function props_() {
   const P = PropertiesService.getScriptProperties();
-  const folder = P.getProperty('folder'), inFile = P.getProperty('inFile');
+  const folder = P.getProperty('folder') || FOLDER_ID, inFile = P.getProperty('inFile') || IN_FILE_ID;
   if (!folder || !inFile) throw err_(503, 'Trang giao hàng chưa cài đặt xong (chủ trang chạy hàm caiDat trong Apps Script).');
   return { folder: folder, inFile: inFile };
 }
