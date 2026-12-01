@@ -237,8 +237,9 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
 </style>
 </head>
 <body class="gh-mode">
-<div id="gh-root"></div>
-<script>window.ANTAM_GAS=true;
+<div id="gh-root"><p style="padding:24px;font:16px sans-serif">Đang tải trang Giao hàng…</p></div>
+<script>window.ANTAM_GAS=true;window.ghErr=function(m){var r=document.getElementById('gh-root');if(r)r.innerHTML='<div style="padding:24px;font:15px sans-serif;color:#b42318"><b>Trang Giao hàng bị lỗi:</b><br>'+String(m).replace(/[<&]/g,'')+'<br><br>Chụp màn hình này gửi quản lý.</div>';};window.onerror=function(m,s,l,c){ghErr(m+' (dòng '+l+':'+c+')');};window.addEventListener('unhandledrejection',function(e){ghErr((e.reason&&(e.reason.message||e.reason))||e.reason);});</script>
+<script>
 'use strict';
 /* Web giao hàng An Tâm – mỗi người giao hàng 1 tài khoản (nick + mã PIN, tạo ở web kho › Tài khoản giao hàng).
    Sau khi đăng nhập: chọn ngày, thấy các tuyến kho đã sắp cho mình ở mục Phân tuyến giao hàng (khách, địa chỉ,
@@ -964,6 +965,6 @@ const GiaoHang = (() => {
   return { start, onRemoteChange, stop: () => { stopTimer(); trkStop(); } };
 })();
 
-GiaoHang.start(document.getElementById('gh-root'));</script>
+try{Promise.resolve(GiaoHang.start(document.getElementById('gh-root'))).catch(function(e){ghErr(e&&e.message||e);});}catch(e){ghErr(e&&e.message||e);}</script>
 </body>
 </html>

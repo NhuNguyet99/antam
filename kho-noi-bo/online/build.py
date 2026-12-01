@@ -243,8 +243,11 @@ def build_gas():
     html = "\n".join([
         "<!DOCTYPE html>", '<html lang="vi">', "<head>", '<base target="_top">', '<meta charset="utf-8">',
         '<meta name="theme-color" content="#0f6e5a">', "<style>%s</style>" % css, "</head>",
-        '<body class="gh-mode">', '<div id="gh-root"></div>',
-        "<script>window.ANTAM_GAS=true;\n%s\nGiaoHang.start(document.getElementById('gh-root'));</script>" % js,
+        '<body class="gh-mode">', '<div id="gh-root"><p style="padding:24px;font:16px sans-serif">Đang tải trang Giao hàng…</p></div>',
+        # trang hỏng thì hiện lỗi lên màn hình (không thấy được bảng điều khiển của trình duyệt trong khung Google)
+        "<script>window.ANTAM_GAS=true;window.ghErr=function(m){var r=document.getElementById('gh-root');if(r)r.innerHTML='<div style=\"padding:24px;font:15px sans-serif;color:#b42318\"><b>Trang Giao hàng bị lỗi:</b><br>'+String(m).replace(/[<&]/g,'')+'<br><br>Chụp màn hình này gửi quản lý.</div>';};"
+        "window.onerror=function(m,s,l,c){ghErr(m+' (dòng '+l+':'+c+')');};window.addEventListener('unhandledrejection',function(e){ghErr((e.reason&&(e.reason.message||e.reason))||e.reason);});</script>",
+        "<script>\n%s\ntry{Promise.resolve(GiaoHang.start(document.getElementById('gh-root'))).catch(function(e){ghErr(e&&e.message||e);});}catch(e){ghErr(e&&e.message||e);}</script>" % js,
         "</body>", "</html>", ""])
     code = read(ROOT, "giao-gas", "Code.gs")
     one = code.rstrip() + "\n\n// Trang người giao (tự tạo từ static/giao-hang.css + giao-hang.js bằng: python online/build.py --gas)\nconst GIAO_HTML = %s;\n" % json.dumps(html, ensure_ascii=False)
