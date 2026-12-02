@@ -123,14 +123,14 @@ function gasStart() {
   if (!GAS_HERE || gasStart.on) return;
   gasStart.on = true;
   setTimeout(() => gasSync(false).then(gasStatus), 8000);
-  setInterval(() => gasSync(false).then(gasStatus), 30000);
+  setInterval(() => gasSync(false).then(gasStatus), 20000); // kết quả giao trên web Google về An Tâm trong ~20–40 giây
 }
 function gasStatus() {
   const el = $('#gas-st'); if (!el) return;
   const L = gasSync.last;
   el.className = 'small ' + (L && L.err && !L.wait ? 'neg' : 'muted');
   el.textContent = !L ? 'Chưa đồng bộ lần nào trong lúc mở trang.' : L.err ? L.err
-    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi 30 giây và ngay khi có đơn mới.`;
+    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi 20 giây và ngay khi có đơn mới.`;
 }
 async function drawGas() {
   const box = $('#g-gas'); if (!box) return;

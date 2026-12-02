@@ -249,3 +249,4 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
 .gh-paste { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
 .gh-paste .gh-input { margin: 0; }
 .gh-ok-text { color: #0f6e5a; }
+.gh-ob { font-size: .8rem; margin-left: 6px; opacity: .9; } .gh-ob.bad { color: #ffd2c8; font-weight: 600; }

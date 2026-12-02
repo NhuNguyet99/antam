@@ -123,7 +123,7 @@ const GiaoHang = (() => {
   /* ---------------------------------------------------------- màn hình chính */
   async function showMain() {
     st.root.innerHTML = `<header class="gh-top">
-        <div class="gh-who"><span class="gh-avatar">🚚</span><div><b id="gh-name"></b><div class="gh-sub">Giao hàng An Tâm</div></div></div>
+        <div class="gh-who"><span class="gh-avatar">🚚</span><div><b id="gh-name"></b><div class="gh-sub">Giao hàng An Tâm <span id="gh-ob" class="gh-ob"></span></div></div></div>
         <div class="gh-top-actions"><button class="gh-btn sm" id="gh-reload" title="Tải lại">↻</button>
         <button class="gh-btn sm" id="gh-logout">Đăng xuất</button>${st.onExit && st.exitInHeader ? '<button class="gh-btn sm ghost" id="gh-exit">Web kho</button>' : ''}</div>
       </header>
@@ -144,7 +144,7 @@ const GiaoHang = (() => {
     $('#gh-today').onclick = () => setDate(isoDate());
     $('#gh-date').onchange = () => { if ($('#gh-date').value) setDate($('#gh-date').value); };
     await setDate(st.date || isoDate());
-    startTimer();
+    startTimer(); flushOutbox();
     const was = store('trk');
     if (was && was.date === isoDate() && !trk.on && !st.gpsBlocked) trkStart(true); // tải lại trang lúc đang chia sẻ: tiếp tục
   }
@@ -163,7 +163,7 @@ const GiaoHang = (() => {
     if (days) st.days = days;
     if (info) trk.info = info;
     if (!data) { if (!silent) $('#gh-main').innerHTML = '<p class="gh-muted">Không tải được dữ liệu. Bấm ↻ để thử lại.</p>'; return; }
-    st.data = data;
+    st.data = applyPending(data);
     if (data.driver) { st.driver = data.driver; store('driver', st.driver); $('#gh-name').textContent = st.driver.name || st.driver.nick; }
     draw();
   }
@@ -229,6 +229,50 @@ const GiaoHang = (() => {
     bindDays(); bindTrk(); bindKm();
     drawRoutes();
   }
+  /* ---------------------------------------------------------- hàng đợi gửi: bấm là hiện ngay, gửi ngầm theo thứ tự;
+     mất mạng / máy chủ bận thì tự gửi lại (lưu trong điện thoại, tắt web mở lại vẫn gửi tiếp) */
+  const outbox = { list: [], busy: false, timer: null };
+  function enqueue(path, body) {
+    outbox.list.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), drv: (st.driver && st.driver.id) || '', path, body, tries: 0 });
+    store('outbox', outbox.list); drawOutbox(); flushOutbox();
+  }
+  async function flushOutbox() {
+    if (outbox.busy || !st.token || !outbox.list.length) return drawOutbox();
+    outbox.busy = true; clearTimeout(outbox.timer);
+    try {
+      while (outbox.list.length) {
+        const it = outbox.list[0];
+        if (it.drv && st.driver && st.driver.id && it.drv !== st.driver.id) { outbox.list.shift(); store('outbox', outbox.list); continue; } // của nick khác (đã đăng xuất)
+        try { await call('POST', it.path, it.body); outbox.list.shift(); store('outbox', outbox.list); drawOutbox(); }
+        catch (e) {
+          if (e.status === 401) { outbox.busy = false; logout(e.message); return; }
+          if (e.status >= 400 && e.status < 500) { // dữ liệu không hợp lệ: bỏ, báo, tải lại số liệu thật
+            outbox.list.shift(); store('outbox', outbox.list); toast('Không lưu được: ' + e.message, true); loadDay(true); continue;
+          }
+          it.tries++; store('outbox', outbox.list);
+          outbox.timer = setTimeout(flushOutbox, Math.min(60000, 4000 * it.tries)); break; // mất mạng / máy chủ bận: thử lại sau
+        }
+      }
+    } finally { outbox.busy = false; drawOutbox(); }
+  }
+  function drawOutbox() {
+    const el = $('#gh-ob'); if (!el) return;
+    const n = outbox.list.length, fail = n && outbox.list[0].tries;
+    el.textContent = !n ? '' : fail ? `⚠ ${n} thao tác chờ gửi (mất mạng?) – tự gửi lại` : `⏳ Đang gửi ${n}…`;
+    el.className = 'gh-ob' + (fail ? ' bad' : '');
+  }
+  // dữ liệu tải từ máy chủ chưa có các thao tác còn trong hàng đợi: áp lại để màn hình không "nhảy" về số cũ
+  function applyPending(data) {
+    for (const it of outbox.list) {
+      const b = it.body || {};
+      if (!data || b.date !== data.date) continue;
+      if (it.path === 'deliver') { const m = Object.assign({}, data.deliveries); if (b.status) m[b.key] = { status: b.status, note: b.note || '', at: nowStr(), photos: b.photos || [], gps: b.gps || null }; else delete m[b.key]; data.deliveries = m; }
+      if (it.path === 'location') { const m = Object.assign({}, data.locations); if (b.clear) delete m[b.key]; else m[b.key] = Object.assign({}, b); data.locations = m; }
+      if (it.path === 'km') data.km = Object.assign({}, data.km, ...['start', 'end'].filter(k => b[k] != null).map(k => ({ [k]: b[k], [k + 'Photo']: b[k + 'Photo'] || (data.km || {})[k + 'Photo'] })));
+    }
+    return data;
+  }
+  window.addEventListener('online', () => flushOutbox());
   /* ---------------------------------------------------------- tổng kết ca của người đang đăng nhập: km, kg, doanh thu */
   function rowVal(r) {
     const V = st.data.val, out = { kg: 0, dt: 0 };
@@ -284,12 +328,9 @@ const GiaoHang = (() => {
       if (!inp.value.trim() || isNaN(v) || v < 0 || v > 9999999) { toast('Nhập số km trên đồng hồ xe (chỉ số, ví dụ 12345)', true); inp.focus(); return; }
       const K = (st.data && st.data.km) || {};
       if (k === 'end' && kmHas(K.start) && v < Number(K.start) && !confirm(`Km cuối ca (${fmt(v)}) nhỏ hơn km đầu ca (${fmt(K.start)}). Vẫn lưu?`)) return;
-      b.disabled = true;
       const pend = (st.kmPend || {})[k] || {};
-      const r = await guard(() => call('POST', 'km', Object.assign({ date: st.date, [k]: v }, pend.ref ? { [k + 'Photo']: pend.ref } : {})));
-      b.disabled = false;
-      if (!r) return;
-      st.data.km = r.km || Object.assign({}, K, { [k]: v });
+      enqueue('km', Object.assign({ date: st.date, [k]: v }, pend.ref ? { [k + 'Photo']: pend.ref } : {}));
+      st.data.km = Object.assign({}, K, { [k]: v, [k + 'At']: nowStr() }, pend.ref ? { [k + 'Photo']: pend.ref } : {});
       if (st.kmPend) delete st.kmPend[k];
       toast(k === 'start' ? 'Đã lưu km đầu ca' : 'Đã lưu km cuối ca');
       const sc = $('.gh-shift'); if (sc) sc.outerHTML = shiftCard();
@@ -610,9 +651,8 @@ const GiaoHang = (() => {
       await saveLocation(key, g); return;
     }
     if (action === 'loc-clear' && p) {
-      if (await guard(() => call('POST', 'location', { date: st.date, key, clear: true }))) {
-        const m = Object.assign({}, st.data.locations); delete m[key]; st.data.locations = m; st.panel = null; toast('Đã xóa vị trí khách'); redraw();
-      }
+      enqueue('location', { date: st.date, key, clear: true });
+      const m = Object.assign({}, st.data.locations); delete m[key]; st.data.locations = m; st.panel = null; toast('Đã xóa vị trí khách'); redraw();
       return;
     }
     if (action === 'save' && p) {
@@ -648,8 +688,7 @@ const GiaoHang = (() => {
   }
   async function submit(key, rec) {
     const date = st.date;
-    const ok = await guard(() => call('POST', 'deliver', Object.assign({ date, key }, rec)));
-    if (!ok || date !== st.date) return false;
+    enqueue('deliver', Object.assign({ date, key }, rec)); // hiện ngay trên màn hình, gửi ngầm (mất mạng tự gửi lại)
     const m = Object.assign({}, st.data.deliveries);
     if (rec.status) m[key] = { status: rec.status, note: rec.note || '', at: nowStr(), photos: rec.photos || [], gps: rec.gps || null }; else delete m[key];
     st.data.deliveries = m;
@@ -658,9 +697,8 @@ const GiaoHang = (() => {
     return true;
   }
   async function saveLocation(key, g, quiet) {
-    const res = await guard(() => call('POST', 'location', Object.assign({ date: st.date, key }, g)));
-    if (!res) return;
-    st.data.locations = Object.assign({}, st.data.locations, { [key]: res.location || g });
+    enqueue('location', Object.assign({ date: st.date, key }, g));
+    st.data.locations = Object.assign({}, st.data.locations, { [key]: Object.assign({ at: nowStr() }, g) });
     if (st.panel && st.panel.mode === 'loc' && st.panel.key === key) st.panel = null;
     toast('Đã lưu vị trí khách' + (quiet ? '' : accText(g)));
     if (!quiet) redraw();
@@ -955,6 +993,7 @@ const GiaoHang = (() => {
     document.body.classList.add('gh-mode');
     document.title = 'Giao hàng An Tâm';
     st.token = store('token') || ''; st.driver = store('driver') || null;
+    outbox.list = Array.isArray(store('outbox')) ? store('outbox') : [];
     st.date = isoDate();
     if (st.token) await showMain(); else drawLogin();
   }

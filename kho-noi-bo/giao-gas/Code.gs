@@ -123,12 +123,12 @@ function cacheGet_(key) {
   return { tag: head.split(':')[0], text: s };
 }
 function cachePut_(key, tag, s, sec) {
-  if (s.length > 2000000) return;
   const c = CacheService.getScriptCache(), m = {};
+  if (s.length > 2000000) { try { c.remove(key); } catch (e) { /* bỏ qua */ } return; } // không giữ bản cũ trong bộ nhớ đệm
   const n = Math.ceil(s.length / 90000);
   for (let i = 0; i < n; i++) m[key + '.' + i] = s.slice(i * 90000, (i + 1) * 90000);
   m[key] = tag + ':' + n;
-  try { c.putAll(m, sec); } catch (e) { /* bỏ qua */ }
+  try { c.putAll(m, sec); } catch (e) { try { c.remove(key); } catch (e2) { /* bỏ qua */ } }
 }
 // tệp antam-out mới nhất (An Tâm ghi); xem lại danh sách tệp mỗi 20 giây
 function outData_() {
@@ -165,7 +165,7 @@ function updateState_(fn) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) throw err_(503, 'Máy chủ đang bận – thử lại sau vài giây');
   try {
-    const st = readState_(true);
+    const st = readState_(false); // bộ nhớ đệm luôn là bản mới nhất (chỉ trang này ghi tệp); hết hạn thì đọc lại Drive
     const res = fn(st);
     prune_(st);
     st.at = nowStr_();
