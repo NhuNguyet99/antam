@@ -3667,6 +3667,10 @@ function showMovedNotice() {
 // và đồng bộ với Giao hàng trên Google, không cần ai mở web Kho
 async function bootBg() {
   try { await Backend.init(); await Backend.prepGiao(); } catch (e) { console.warn('đồng bộ nền', e); return; }
+  if (Backend.canWrite === false) { // tài khoản chỉ xem: không ghi được dữ liệu – không đồng bộ, không báo lỗi
+    const ro = () => { try { parent.__antamBg = { alive: Date.now(), ro: true, err: 'Máy này chỉ có quyền xem An Tâm – không đồng bộ (cần 1 máy của chủ trang mở An Tâm)', wait: true }; } catch (e) { /* bỏ qua */ } };
+    ro(); setInterval(ro, 5000); return;
+  }
   pullDhInbox(); Backend.watchDh(pullDhInbox);
   Backend.onRemote(() => gasSoon());
   gasStart();

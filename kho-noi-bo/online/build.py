@@ -126,7 +126,7 @@ body.hop-picking { background: var(--hp-bg); color: var(--hp-ink); }
 #hop-bg { cursor: pointer; position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 70;
   font: 600 12px/1 system-ui, sans-serif; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--hp-line); background: var(--hp-panel); color: var(--hp-muted); opacity: .85; }
 #hop-bg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #9aa9a1; font-style: normal; }
-#hop-bg.ok i { background: #12a150; } #hop-bg.bad i { background: #d92d20; } #hop-bg.wait i { background: #f5a524; }
+#hop-bg.ok i { background: #12a150; } #hop-bg.ro { opacity: .55; } #hop-bg.bad i { background: #d92d20; } #hop-bg.wait i { background: #f5a524; }
 #hop-truc { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--hp-bg); color: var(--hp-ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #hop-truc .box { width: min(620px, 100%); display: grid; gap: 14px; }
 #hop-truc h1 { margin: 0; font-size: 26px; }
@@ -187,6 +187,7 @@ HOP_JS = r"""
   function bgState() {
     var b = window.__antamBg || null, now = Date.now();
     if (!b || !b.alive) return { cls: 'wait', text: now - bgStart < 90000 ? 'Đang khởi động đồng bộ…' : 'Đồng bộ chưa chạy', b: b };
+    if (b.ro) return { cls: 'ro', text: 'Máy chỉ xem – không đồng bộ', b: b };
     if (now - b.alive > 120000) return { cls: 'bad', text: 'Đồng bộ bị treo – đang khởi động lại', b: b };
     if (b.err) return { cls: b.wait ? 'wait' : 'bad', text: b.err, b: b };
     return { cls: 'ok', text: b.at ? 'Đồng bộ lúc ' + hm(b.at) : 'Đang đồng bộ…', b: b };
@@ -201,7 +202,7 @@ HOP_JS = r"""
     }
     setInterval(function () {
       var s = bgState();
-      if (dot) { dot.className = s.cls; dot.lastChild.textContent = s.cls === 'ok' ? s.text : (s.cls === 'bad' ? '⚠ ' : '') + (s.text.length > 60 ? s.text.slice(0, 58) + '…' : s.text) + ' – bấm để đồng bộ'; dot.title = s.text + ' (bấm để đồng bộ ngay)'; }
+      if (dot) { dot.className = s.cls; dot.lastChild.textContent = s.cls === 'ok' || s.cls === 'ro' ? s.text : (s.cls === 'bad' ? '⚠ ' : '') + (s.text.length > 60 ? s.text.slice(0, 58) + '…' : s.text) + ' – bấm để đồng bộ'; dot.title = s.text + ' (bấm để đồng bộ ngay)'; }
       if (k === 'truc') drawTruc(s);
       // treo quá 2 phút (hoặc khung ẩn chưa chạy sau 3 phút): tạo lại khung đồng bộ
       if (bgFrame && ((s.b && s.b.alive && Date.now() - s.b.alive > 120000) || (!s.b && Date.now() - bgStart > 180000))) { bgFrame.remove(); window.__antamBg = null; bg(); }
