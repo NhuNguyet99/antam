@@ -5754,7 +5754,7 @@ const Backend = (() => {
   async function gasCfg() { try { return docData(await ref.gas().get()) || {}; } catch (e) { throw dbError(e); } }
   const GAS_ID = /^[A-Za-z0-9_-]{10,80}$/;
   async function gasExport() {
-    const drv = drivers(), out = { v: 1, at: nowStr(), drivers: {}, days: {}, deliveries: {}, km: {}, locations: await locationsAll() };
+    const drv = drivers(), out = { v: 1, at: nowStr(), drivers: {}, days: {}, deliveries: {}, km: {}, locations: await locationsAll(), purge: Object.keys((await gasCfg()).skip || {}).slice(-500) };
     Object.entries(drv).forEach(([id, d]) => { if (d && d.pin) out.drivers[id] = { nick: d.nick || '', name: d.name || '', phone: d.phone || '', active: d.active !== false, pin: d.pin, salt: d.salt || '' }; });
     const t = today(), from = vnDay(Date.now() / 1000 - 3 * 86400), to = vnDay(Date.now() / 1000 + 2 * 86400);
     const dates = Array.from(new Set(Object.values(st.docs.TP || {}).filter(x => x && x.kind === 'routing' && x.date >= from && x.date <= to).map(x => x.date))).sort();
@@ -5797,7 +5797,7 @@ const Backend = (() => {
       return { ref: r };
     }
     if (action === 'import') { // nội dung giao-in.json của trang Google
-      const S = body.state || {}, pm = g.pm || {}, drv = drivers(), need = new Set();
+      const S = body.state || {}, pm = g.pm || {}, drv = drivers(), need = new Set(), skip = g.skip || {};
       let n = 0;
       const mapPhotos = list => { const outp = []; for (const x of list || []) { const r = text(x); if (PHOTO_REF.test(r)) outp.push(r); else if (/^g:/.test(r)) { if (pm[r.slice(2)]) outp.push(pm[r.slice(2)]); else { need.add(r.slice(2)); return null; } } } return outp; };
       for (const [d, m] of Object.entries(S.deliveries || {})) {
@@ -5805,6 +5805,7 @@ const Backend = (() => {
         const cur = await deliveriesOf(d), patch = {};
         for (const [key, rec] of Object.entries(m || {})) {
           if (!rec || !rec.at || !drv[rec.driver]) continue;
+          if (skip['g|' + d + '|' + key + '|' + rec.at]) continue; // mục đã xóa ở An Tâm
           const old = cur[key];
           if (old && text(old.at) >= text(rec.at)) continue;
           if (!rec.status) { if (old) patch[key] = null; continue; }
@@ -5852,6 +5853,7 @@ const Backend = (() => {
         for (const k of ['start', 'end']) {
           const v = Number(rec[k]);
           if (rec[k] === '' || rec[k] == null || !isFinite(v) || v < 0 || v > 9999999) continue;
+          if (skip['k|' + d + '|' + id + '|' + k + '|' + rec[k + 'At']]) continue; // mục đã xóa ở An Tâm
           const newer = !(text(old[k + 'At']) >= text(rec[k + 'At']) && old[k] !== undefined);
           if (newer) { patch[k] = Math.round(v * 10) / 10; patch[k + 'At'] = text(rec[k + 'At']); }
           const ph = mapPhotos(rec[k + 'Photo'] ? [rec[k + 'Photo']] : []);

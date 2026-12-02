@@ -217,8 +217,28 @@ function auth_(out, token) {
 }
 function routesOf_(out, d, id) { const day = (out.days || {})[d]; return { day: day || null, routes: (day && (day.per || {})[id]) || [] }; }
 
+// An Tâm đã xóa một số mục (out.purge): xóa đúng các bản đó khỏi giao-in.json (bản mới hơn thì giữ)
+function purge_(out) {
+  const P = out.purge || [];
+  if (!P.length) return;
+  const match = (s, k) => {
+    const a = k.split('|');
+    if (a[0] === 'g') { const r = ((s.deliveries || {})[a[1]] || {})[a[2]]; return !!(r && r.at === a[3]); }
+    if (a[0] === 'k') { const r = (s.km || {})[a[1] + '|' + a[2]]; return !!(r && r[a[3] + 'At'] === a[4]); }
+    return false;
+  };
+  if (!P.some(k => match(readState_(), k))) return;
+  updateState_(s => {
+    P.filter(k => match(s, k)).forEach(k => {
+      const a = k.split('|');
+      if (a[0] === 'g') delete s.deliveries[a[1]][a[2]];
+      else { const r = s.km[a[1] + '|' + a[2]]; delete r[a[3]]; delete r[a[3] + 'At']; delete r[a[3] + 'Photo']; }
+    });
+  });
+}
 function route_(method, action, q, body, token) {
   const out = outData_();
+  try { purge_(out); } catch (e) { console.warn('purge', e); }
   if (action === 'login' && method === 'POST') {
     const nick = normNick_(body.nick), pin = text_(body.pin);
     const hit = Object.entries(out.drivers || {}).find(e => normNick_(e[1].nick) === nick && e[1].active !== false && e[1].pin);
