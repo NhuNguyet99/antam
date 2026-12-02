@@ -1125,12 +1125,13 @@ const Backend = (() => {
     [/cay thit.*\b5 ?kg/, 675000, 5], [/cay thit.*\b8 ?kg/, 1080000, 8], [/cay thit.*\b12 ?kg/, 1620000, 12], [/cay thit.*\b15 ?kg/, 2025000, 15], [/cay thit.*\b18 ?kg/, 2430000, 18],
   ];
   const GIA_SIZE = { 22: 41250, 25: 49500, 28: 59400, 31: 66000 };
+  const KG_SIZE = { 22: 0.67, 25: 0.94, 31: 1.4 }; // kg / bịch 15 cái (size 28 chưa có)
   const vnNorm = v => text(v).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
   function giaGoiY(name) {
     const n = vnNorm(name);
     for (const [re, gia, kg] of BANG_GIA) if (re.test(n)) return { gia, kg };
     const m = /\b(22|25|28|31) ?cm\b/.exec(n);
-    return m && !/kebab|sot|thit/.test(n) ? { gia: GIA_SIZE[m[1]], kg: 0 } : { gia: 0, kg: 0 };
+    return m && !/kebab|sot|thit/.test(n) ? { gia: GIA_SIZE[m[1]], kg: KG_SIZE[m[1]] || 0 } : { gia: 0, kg: 0 };
   }
   let giaCache = null;
   async function colValues(cols) {
