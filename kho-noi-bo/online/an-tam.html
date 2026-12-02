@@ -2197,14 +2197,33 @@ function ghStops(d) {
 }
 const ghStatus = x => (x.k ? (x.k.status === 'ok' ? 'ok' : 'fail') : 'wait');
 // trọng lượng (kg) và doanh thu (đ) 1 điểm giao: số lượng đơn × Kg / Giá bán của sản phẩm (Định mức & cài đặt); tuyến 123 theo giá Tuyến 123
+// Bảng giá bán sỉ An Tâm (giá 1 đơn vị đặt hàng): tự nhận diện theo tên sản phẩm khi chưa nhập Giá bán / Kg.
+// Bánh tortilla: giá 1 bịch 15 cái theo size (mọi loại cùng size); kebab: giá 1 cái (đơn đặt theo cái, đóng túi đen 50 cái);
+// sốt: giá 1 kg; cây thịt: giá 1 cây (135.000đ/kg). [mẫu tên không dấu, giá, kg / đơn vị]
+const BANG_GIA = [
+  [/\bsot\b.*(sumu?rai|sumuria|samurai)/, 162000, 1], [/\bsot\b.*a?l?g[ei]rian/, 162000, 1], [/\bsot\b.*pho ?mai/, 178200, 1],
+  [/\bsot\b.*mayo/, 162000, 1], [/\bsot\b.*toi/, 162000, 1],
+  [/kebab.*than tre/, 4320, 0], [/kebab.*me ?den/, 2860, 0], [/kebab.*me ?trang/, 2860, 0], [/banh m[iy] kebab|kebab vang/, 2640, 0],
+  [/cay thit.*\b5 ?kg/, 675000, 5], [/cay thit.*\b8 ?kg/, 1080000, 8], [/cay thit.*\b12 ?kg/, 1620000, 12], [/cay thit.*\b15 ?kg/, 2025000, 15], [/cay thit.*\b18 ?kg/, 2430000, 18],
+];
+const GIA_SIZE = { 22: 41250, 25: 49500, 28: 59400, 31: 66000 };
+function giaGoiY(p) {
+  const n = norm(p && p.name);
+  if (!n) return { gia: 0, kg: 0 };
+  for (const [re, gia, kg] of BANG_GIA) if (re.test(n)) return { gia, kg };
+  const m = /\b(22|25|28|31) ?cm\b/.exec(n);
+  return m && !/kebab|sot|thit/.test(n) ? { gia: GIA_SIZE[m[1]], kg: 0 } : { gia: 0, kg: 0 };
+}
+const giaOf = p => num(p && p.gia) || giaGoiY(p).gia;
+const kgOf = p => num(p && p.kg) || giaGoiY(p).kg;
 function stopVal(x) {
   let kg = 0, dt = 0;
   if (x.t1o) {
     const pr = t1Price();
-    for (const [k, , pid] of T123_P) { const v = t1V(x.t1o, k); if (!v) continue; dt += v * (num(pr[k]) || 0); kg += k === 'thit' ? v : v * (num((prodById(pid) || {}).kg) || 0); }
+    for (const [k, , pid] of T123_P) { const v = t1V(x.t1o, k); if (!v) continue; dt += v * (num(pr[k]) || 0); kg += k === 'thit' ? v : v * (kgOf(prodById(pid) || {}) || 0); }
     return { kg, dt };
   }
-  for (const [pid, n] of Object.entries(x.q || {})) { const v = num(n); if (v > 0) { const p = prodById(pid) || {}; kg += v * (num(p.kg) || 0); dt += v * (num(p.gia) || 0); } }
+  for (const [pid, n] of Object.entries(x.q || {})) { const v = num(n); if (v > 0) { const p = prodById(pid) || {}; kg += v * (kgOf(p) || 0); dt += v * (giaOf(p) || 0); } }
   return { kg, dt };
 }
 const kmHas = v => v !== '' && v != null;
@@ -2283,7 +2302,7 @@ function viewTrack(main) {
       ${n || Object.keys(S.gh.km[d] || {}).length ? `<details class="shift" ${store('ghShift') === false ? '' : 'open'} id="g-shift"><summary><b>🚚 Tổng kết ca theo người giao</b> – km đi (người giao nhập km đầu / cuối ca trên web Giao hàng), tổng trọng lượng và doanh thu</summary>
         <div class="tw" style="margin-top:8px">${shiftTable(shiftRows(all, d), false)}</div>
         <p class="hint" style="margin:6px 0 0">Kg và doanh thu = số lượng trên đơn × <b>Kg / đơn vị</b> và <b>Giá bán / đơn vị</b> của từng sản phẩm (mục Định mức &amp; cài đặt › Sản phẩm); tuyến kebab 123 theo giá Tuyến 123.
-        "Đã giao" chỉ cộng các điểm người giao đã bấm Đã giao.${(S.cfg.products || []).some(p => num(p.kg) || num(p.gia)) ? '' : ' <b style="color:var(--bad)">Chưa nhập Kg / Giá bán cho sản phẩm nào – vào Định mức &amp; cài đặt để nhập.</b>'}</p></details>` : ''}
+        "Đã giao" chỉ cộng các điểm người giao đã bấm Đã giao.${(S.cfg.products || []).some(p => giaOf(p)) ? '' : ' <b style="color:var(--bad)">Chưa nhập Kg / Giá bán cho sản phẩm nào – vào Định mức &amp; cài đặt để nhập.</b>'}</p></details>` : ''}
       <div class="row">
         <label class="field grow" style="min-width:200px">Tìm (CRM, tên khách, SĐT, ghi chú)<input id="g-q" value="${esc(f.q)}"></label>
         <label class="field">Trạng thái<select id="g-st"><option value="">Tất cả</option>${Object.entries(GH_ST).map(([k, l]) => `<option value="${k}" ${f.st === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -4645,13 +4664,13 @@ function viewSettings(main) {
         ${c.products.map((p, i) => `<tr data-i="${i}"><td><button type="button" class="grip" data-grip title="Kéo để đổi thứ tự" aria-label="Kéo để đổi thứ tự ${esc(p.name)}">⠿</button></td><td><input class="in" data-k="name" value="${esc(p.name)}" style="width:100%;min-width:220px"></td><td><select class="in" data-k="grp"><option value="">Tự (${esc(GROUPS[groupOf(Object.assign({}, p, { grp: '' }))].name)})</option>${Object.entries(GROUPS).map(([k, g]) => `<option value="${k}" ${p.grp === k ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></td>
           <td><input class="in" data-k="short" value="${esc(prodShort(p))}" style="width:150px"></td>
           <td><input class="in" data-k="per" inputmode="numeric" value="${esc(perOf(p))}" style="width:64px;text-align:right" title="TỔNG CÁI = (tổng túi + bánh tuyến) × số này"></td>
-          <td><input class="in" data-k="kg" inputmode="decimal" value="${p.kg ? esc(p.kg) : ''}" style="width:72px;text-align:right" placeholder="kg" title="Trọng lượng 1 đơn vị đặt hàng (kg)"></td>
-          <td><input class="in" data-k="gia" inputmode="numeric" value="${p.gia ? esc(p.gia) : ''}" style="width:104px;text-align:right" placeholder="đồng" title="Giá bán 1 đơn vị đặt hàng (đồng)"></td>
+          <td><input class="in" data-k="kg" inputmode="decimal" value="${p.kg ? esc(p.kg) : ''}" style="width:72px;text-align:right" placeholder="${giaGoiY(p).kg ? esc(fmt(giaGoiY(p).kg)) + ' (tự)' : 'kg'}" title="Trọng lượng 1 đơn vị đặt hàng (kg)"></td>
+          <td><input class="in" data-k="gia" inputmode="numeric" value="${p.gia ? esc(p.gia) : ''}" style="width:104px;text-align:right" placeholder="${giaGoiY(p).gia ? esc(fmt(giaGoiY(p).gia)) + ' (tự)' : 'đồng'}" title="Giá bán 1 đơn vị đặt hàng (đồng)"></td>
           <td><select class="in" data-k="size">${Object.entries(SIZE_LABEL).map(([k, n]) => `<option value="${k}" ${p.size === k ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
           <td><input type="checkbox" data-k="show" ${p.show !== false ? 'checked' : ''}></td>
           <td class="nowrap"><button class="btn sm ghost" data-up ${i ? '' : 'disabled'} aria-label="Lên">↑</button><button class="btn sm ghost" data-down ${i < c.products.length - 1 ? '' : 'disabled'} aria-label="Xuống">↓</button><button class="btn sm ghost danger" data-del aria-label="Xóa">✕</button></td></tr>`).join('')}
       </tbody></table></div>
-      <div class="row" style="align-items:center"><button class="btn" id="s-addp">+ Thêm sản phẩm</button><span class="hint">Nắm <b>⠿</b> kéo thả để đổi thứ tự cột (hoặc bấm ↑ ↓). Danh sách sản phẩm <b>tự lưu</b> – bảng Đơn hàng ngày, báo cáo, bản in tự theo đúng thứ tự, tên cột, nhóm màu này.</span><span class="hint" id="s-pst">${esc(pmsg)}</span></div>
+      <div class="row" style="align-items:center"><button class="btn" id="s-addp">+ Thêm sản phẩm</button><button class="btn" id="s-gia" title="Nhận diện tên sản phẩm, điền Giá bán / Kg theo bảng giá bán sỉ An Tâm">💲 Điền giá theo bảng giá</button><span class="hint">Nắm <b>⠿</b> kéo thả để đổi thứ tự cột (hoặc bấm ↑ ↓). Danh sách sản phẩm <b>tự lưu</b> – bảng Đơn hàng ngày, báo cáo, bản in tự theo đúng thứ tự, tên cột, nhóm màu này.</span><span class="hint" id="s-pst">${esc(pmsg)}</span></div>
     </div>
     <div class="card" style="display:grid;gap:10px"><h2>Tuyến giao hàng</h2>
       <p class="hint" style="margin:0">${routes().length} tuyến: ${routes().map(r => esc(r.code)).join(', ')}. Đơn hàng ngày tự chia đơn vào tuyến theo khu vực / địa chỉ của khách; chọn tay ở cột Tuyến thì nhớ cho khách.</p>
@@ -4700,6 +4719,14 @@ function viewSettings(main) {
         const nr = $(`tr[data-i="${to}"]`, main); if (nr) { nr.classList.add('dragging'); setTimeout(() => nr.classList.remove('dragging'), 700); }
       };
       document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    };
+    $('#s-gia').onclick = async () => {
+      const hit = c.products.map(p => [p, giaGoiY(p)]).filter(([, g]) => g.gia);
+      if (!hit.length) return toast('Không nhận ra sản phẩm nào trong bảng giá', true);
+      const doi = hit.filter(([p, g]) => (num(p.gia) && num(p.gia) !== g.gia) || (g.kg && num(p.kg) && num(p.kg) !== g.kg));
+      if (doi.length && !(await confirmBox(`Điền giá cho ${hit.length} sản phẩm theo bảng giá. ${doi.length} sản phẩm đang có giá / kg khác sẽ bị thay (${doi.slice(0, 4).map(([p]) => p.name).join(', ')}${doi.length > 4 ? '…' : ''}). Tiếp tục?`, 'Điền giá'))) return;
+      hit.forEach(([p, g]) => { p.gia = g.gia; if (g.kg) p.kg = g.kg; });
+      draw(); saveProds(); toast(`Đã điền giá ${hit.length} sản phẩm – sản phẩm chưa có trong bảng giá thì nhập tay`);
     };
     $('#s-addp').onclick = () => { const p = P('Sản phẩm mới', '', ''); p.id = rid('p'); c.products.push(p); draw(); saveProds(); };
     $('#s-routes').onclick = editRoutes;
