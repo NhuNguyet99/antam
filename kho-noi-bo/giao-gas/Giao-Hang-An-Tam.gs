@@ -22,10 +22,27 @@ const PHOTO_REF = /^(?:[ad]:[A-Za-z0-9_-]{4,64}|g:[A-Za-z0-9_-]{10,80})$/;
 function doGet() {
   // bản 1 tệp có sẵn GIAO_HTML; bản dán ngắn (Dan-Vao-Apps-Script.gs) đọc trang từ tệp giao.html trong thư mục Drive (PAGE_ID)
   const html = typeof GIAO_HTML === 'string' ? GIAO_HTML
-    : typeof PAGE_ID === 'string' && PAGE_ID ? DriveApp.getFileById(PAGE_ID).getBlob().getDataAsString('UTF-8')
+    : typeof PAGE_ID === 'string' && PAGE_ID ? DriveApp.getFileById(pageId_()).getBlob().getDataAsString('UTF-8')
     : HtmlService.createHtmlOutputFromFile('giao').getContent();
   return HtmlService.createHtmlOutput(html).setTitle('Giao hàng An Tâm')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+}
+
+// tệp giao.html mới nhất trong thư mục (xem lại mỗi 30 giây) – đăng trang mới là người giao thấy ngay, không chờ bộ nhớ đệm 5 phút của bản dán
+function pageId_() {
+  const c = CacheService.getScriptCache();
+  let id = c.get('pageId');
+  if (!id) {
+    try {
+      const it = DriveApp.getFolderById(props_().folder).searchFiles("title = 'giao.html' and trashed = false");
+      let f = null;
+      while (it.hasNext()) { const x = it.next(); if (!f || x.getDateCreated() > f.getDateCreated()) f = x; }
+      id = f ? f.getId() : '';
+    } catch (e) { id = ''; }
+    id = id || PAGE_ID;
+    c.put('pageId', id, 30);
+  }
+  return id;
 }
 
 /* Cài đặt 1 lần: Apps Script › chọn hàm caiDat › ▶ Chạy (cho phép quyền Google Drive). Xem dòng "Mã kết nối" ở Nhật ký thực thi,
