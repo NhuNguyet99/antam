@@ -895,6 +895,8 @@ const T1_DRV_KEYS = { t1: ['t1', 'kebabdem', 'tuyen1+2'], t2: ['t2', 'kebabdem',
 function t1DriverFor(g, assign) {
   const a = assign || {};
   if (g in a && a[g] !== null && a[g] !== undefined) return [a[g], 'chọn'];
+  const fx = ((S.cfg.t123 || {}).drv || {})[g];
+  if (fx && (S.drivers || []).some(x => x.id === fx)) return [fx, 'cố định'];
   const flat = x => noAcc(x).toLowerCase().replace(/\s+/g, ''), keys = T1_DRV_KEYS[g] || [];
   const hit = (S.drivers || []).find(d => (d.routes || []).some(c => { const f = flat(c); return keys.some(k => (k.length <= 2 ? f === k : f.includes(k))); }));
   return [hit ? hit.id : '', 'tự'];
@@ -1043,6 +1045,8 @@ const driverName = id => { const d = (S.drivers || []).find(x => x.id === id); r
 function driverFor(code, assign) {
   const a = assign || {};
   if (code in a && a[code] !== null && a[code] !== undefined) return [a[code], 'chọn'];
+  const fx = routes().find(r => String(r.code).toLowerCase() === String(code).toLowerCase());
+  if (fx && fx.drv && (S.drivers || []).some(x => x.id === fx.drv)) return [fx.drv, 'cố định'];
   const d = (S.drivers || []).find(x => (x.routes || []).some(c => String(c).toLowerCase() === String(code).toLowerCase()));
   return [d ? d.id : '', 'tự'];
 }
@@ -1056,12 +1060,12 @@ function editDrivers() {
     title: 'Người giao từng tuyến · ' + vn(d), ok: 'Lưu', wide: true,
     body: `${drv.length ? '' : `<div class="callout" style="margin:0 0 10px;padding:10px 12px;border-radius:8px;background:var(--warn-soft)">Chưa có danh sách người giao. Tài khoản người giao tạo ở <b>web Kho › Tài khoản giao hàng</b>
         (ghi tuyến thường chạy); danh sách tự chuyển sang đây trong khoảng 1 giờ khi có người mở web Kho.</div>`}
-      <p class="hint" style="margin-top:0">Mặc định: người có tuyến đó trong "tuyến thường chạy" bên web Kho. Chọn người khác cho riêng ngày này thì lưu lại;
+      <p class="hint" style="margin-top:0">Mặc định: <b>người giao cố định</b> của tuyến (⚙ Quy tắc chia tuyến), chưa có thì người có tuyến đó trong "tuyến thường chạy". Chọn người khác cho riêng ngày này thì lưu lại;
         đơn tự chuyển sang Kho → Giao hàng An Tâm, mỗi người giao chỉ thấy tuyến của mình.</p>
       ${codes.length ? `<div class="tw"><table><thead><tr><th>Tuyến</th><th class="n">Đơn</th><th>Người giao</th></tr></thead><tbody>
         ${codes.map(code => { const auto = driverFor(code, {})[0], cur = code in a && a[code] !== null && a[code] !== undefined ? (a[code] === '' ? '-' : a[code]) : '';
           return `<tr><td><b>${esc(routeLabel(code))}</b></td><td class="n">${fmt(cnt[code])}</td><td><select class="in" data-drv="${esc(code)}" style="min-width:220px">
-            <option value="">${auto ? 'Tự: ' + esc(driverName(auto)) : '⚠ Chưa có người (tự)'}</option>
+            <option value="">${auto ? (driverFor(code, {})[1] === 'cố định' ? 'Cố định: ' : 'Tự: ') + esc(driverName(auto)) : '⚠ Chưa có người (tự)'}</option>
             ${drv.map(x => `<option value="${esc(x.id)}" ${cur === x.id ? 'selected' : ''}>${esc(x.name || x.nick)}${x.nick && x.name ? ' (' + esc(x.nick) + ')' : ''}</option>`).join('')}
             <option value="-" ${cur === '-' ? 'selected' : ''}>— Không giao ai —</option></select></td></tr>`; }).join('')}
       </tbody></table></div>` : '<p class="muted">Ngày này chưa có đơn.</p>'}`,
@@ -1098,6 +1102,8 @@ function drawRtChips() {
   $$('[data-tnf]', el).forEach(b => b.onclick = () => { const f = colF(); f.tn = f.tn === b.dataset.tnf ? '' : b.dataset.tnf; store('filter', S.filter); shown = PAGE; drawTable(); });
   $('#rt-cfg', el).onclick = editRoutes; $('#rt-drv', el).onclick = editDrivers;
 }
+// danh sách người giao cho ô chọn "Người giao cố định"
+const drvOpts = cur => `<option value="">— Không cố định —</option>${(S.drivers || []).map(x => `<option value="${esc(x.id)}" ${cur === x.id ? 'selected' : ''}>${esc(x.name || x.nick)}${x.nick && x.name ? ' (' + esc(x.nick) + ')' : ''}</option>`).join('')}${cur && !(S.drivers || []).some(x => x.id === cur) ? `<option value="${esc(cur)}" selected>(người giao đã xóa)</option>` : ''}`;
 function editRoutes() {
   if (!need('quytac')) return;
   let list = routes().map(r => Object.assign({}, r));
@@ -1106,21 +1112,29 @@ function editRoutes() {
     body: `<p class="hint" style="margin-top:0">Mỗi đơn tự vào tuyến có từ khóa khớp với <b>Khu vực</b> của khách (không khớp thì xét địa chỉ trong tên khách, rồi ghi chú).
       Ghi các quận / chành xe / từ khóa cách nhau dấu phẩy, có dấu hay không dấu đều được, "Q5" = "quận 5". Chọn tay ở cột <b>Tuyến</b> của Đơn hàng ngày thì web nhớ cho khách đó.
       Nên để <b>mã tuyến giống web Kho</b> để khi chép sang Phân tuyến giao hàng của kho, đơn vào đúng tuyến.</p>
-      <div class="tw"><table><thead><tr><th>Mã</th><th>Tên tuyến</th><th>Khu vực / từ khóa thuộc tuyến</th><th></th></tr></thead><tbody id="rt-body"></tbody></table></div>
+      <p class="hint" style="margin-top:0"><b>Người giao cố định</b>: chọn 1 lần, ngày nào đơn của tuyến cũng tự giao cho người này (không phải chọn lại mỗi ngày).
+      Ngày nào cần đổi người thì bấm <b>👤 Người giao</b> chọn riêng cho ngày đó.</p>
+      <div class="tw"><table><thead><tr><th>Mã</th><th>Tên tuyến</th><th>Khu vực / từ khóa thuộc tuyến</th><th>Người giao cố định</th><th></th></tr></thead><tbody id="rt-body"></tbody></table></div>
+      <div class="t1fix" style="margin-top:10px"><b>Tuyến kebab 123 – người giao cố định</b><div class="row" style="margin-top:6px;gap:8px;flex-wrap:wrap">
+        ${T123_GROUPS.map(([g, name]) => `<label class="field" style="min-width:180px">${esc(name || T1_LAB[g])}<select class="in" data-t1drv="${esc(g)}">${drvOpts(((S.cfg.t123 || {}).drv || {})[g])}</select></label>`).join('')}
+      </div></div>
       <div class="row" style="margin-top:8px"><button class="btn sm" id="rt-add">+ Thêm tuyến</button><button class="btn sm" id="rt-def">Khôi phục mặc định</button><span class="grow"></span><span class="hint" id="rt-st"></span></div>`,
     onOk: async () => {
       read(); list = list.filter(r => r.code);
       if (!list.length) throw new Error('Cần ít nhất 1 tuyến');
       const dup = list.find((r, i) => list.findIndex(x => x.code.toLowerCase() === r.code.toLowerCase()) !== i); if (dup) throw new Error('Trùng mã tuyến ' + dup.code);
       S.cfg.routes = list; rtMemoCfg = null;
+      const t1d = {}; $$('[data-t1drv]', m.root).forEach(sel => { if (sel.value) t1d[sel.dataset.t1drv] = sel.value; });
+      S.cfg.t123 = Object.assign({}, S.cfg.t123 || {}, { drv: t1d });
       await setDoc('cfg/main', cfgDoc()); khoOutLater('don', S.date); toast('Đã lưu tuyến – các đơn được chia lại theo quy tắc mới'); render(); return true;
     },
   });
   const body = $('#rt-body', m.root);
-  const read = () => $$('tr[data-i]', body).forEach(tr => { const r = list[+tr.dataset.i]; $$('input', tr).forEach(i => { r[i.dataset.k] = i.value.trim(); }); });
+  const read = () => $$('tr[data-i]', body).forEach(tr => { const r = list[+tr.dataset.i]; $$('input, select', tr).forEach(i => { r[i.dataset.k] = i.value.trim(); }); });
   const draw = () => {
     body.innerHTML = list.map((r, i) => `<tr data-i="${i}"><td><input class="in" data-k="code" value="${esc(r.code)}" style="width:96px"></td><td><input class="in" data-k="name" value="${esc(r.name)}" style="width:100%;min-width:170px"></td>
-      <td><input class="in" data-k="kw" value="${esc(r.kw)}" style="width:100%;min-width:280px"></td><td><button class="btn sm ghost" data-del aria-label="Xóa tuyến">✕</button></td></tr>`).join('');
+      <td><input class="in" data-k="kw" value="${esc(r.kw)}" style="width:100%;min-width:280px"></td>
+      <td><select class="in" data-k="drv" style="min-width:170px">${drvOpts(r.drv)}</select></td><td><button class="btn sm ghost" data-del aria-label="Xóa tuyến">✕</button></td></tr>`).join('');
     $$('[data-del]', body).forEach(b => b.onclick = () => { read(); list.splice(+b.closest('tr').dataset.i, 1); draw(); });
     const none = dayOrders(S.day ? S.day.r : {}).filter(({ o, c, cid }) => !routeOf(o, custOf(cid) || c)[0]).length;
     $('#rt-st', m.root).textContent = `${list.length} tuyến · hôm nay ${none} đơn chưa khớp tuyến`;
