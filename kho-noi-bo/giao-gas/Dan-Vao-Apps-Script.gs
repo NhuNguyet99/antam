@@ -22,3 +22,9 @@ function giao_() {
   globalThis.__giao = new Function('PAGE_ID', src + '\nreturn { doGet: doGet, api: api, caiDat: caiDat };')(page);
   return globalThis.__giao;
 }
+
+// Cấp quyền GHI Google Drive (lưu kết quả giao, ảnh, km, vị trí). Lần đầu: chọn hàm capQuyen › ▶ Chạy › Cho phép,
+// rồi Triển khai › Quản lý các bản triển khai › ✎ › Phiên bản mới › Triển khai.
+function capQuyen() {
+  DriveApp.getFolderById(FOLDER_ID).createFile('kiem-tra-quyen.txt', 'ok').setTrashed(true);
+}
