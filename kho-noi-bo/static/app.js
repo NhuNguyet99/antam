@@ -3670,6 +3670,10 @@ async function bootBg() {
   pullDhInbox(); Backend.watchDh(pullDhInbox);
   Backend.onRemote(() => gasSoon());
   gasStart();
+  // báo trạng thái cho trang chứa (đèn báo / màn hình Máy trực) và cho phép bấm "Đồng bộ ngay" từ đó
+  window.__bgSync = ask => gasSync(!!ask).then(r => { gasStatus(); return r; });
+  const report = () => { try { parent.__antamBg = Object.assign({ alive: Date.now(), dh: pullDhInbox.lastAt || 0 }, gasSync.last || {}); } catch (e) { /* bỏ qua */ } };
+  report(); setInterval(report, 5000);
 }
 async function boot() {
   if (window.ANTAM_BG) return bootBg();
@@ -3796,6 +3800,7 @@ async function pullDhInbox1() {
     }
   } finally { dhBusy = false; }
   if (!got.length) return;
+  pullDhInbox.lastAt = Date.now();
   gasSoon();
   if (GIAO_APP) {
     // trang giao hàng: chỉ báo cho màn hình đang mở cập nhật, không vẽ lại trang kho (đang ẩn ở màn hình đăng nhập / người giao)

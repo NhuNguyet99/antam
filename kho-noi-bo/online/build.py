@@ -123,6 +123,20 @@ body.hop-picking { background: var(--hp-bg); color: var(--hp-ink); }
   font: 600 13px/1 system-ui, sans-serif; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--hp-line); background: var(--hp-panel); color: var(--hp-muted);
   opacity: .82; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 #hop-switch:hover { opacity: 1; color: var(--hp-ink); }
+#hop-bg { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 70;
+  font: 600 12px/1 system-ui, sans-serif; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--hp-line); background: var(--hp-panel); color: var(--hp-muted); opacity: .85; }
+#hop-bg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #9aa9a1; font-style: normal; }
+#hop-bg.ok i { background: #12a150; } #hop-bg.bad i { background: #d92d20; } #hop-bg.wait i { background: #f5a524; }
+#hop-truc { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--hp-bg); color: var(--hp-ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#hop-truc .box { width: min(620px, 100%); display: grid; gap: 14px; }
+#hop-truc h1 { margin: 0; font-size: 26px; }
+#hop-truc .big { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+#hop-truc .big i { width: 18px; height: 18px; border-radius: 50%; background: #9aa9a1; }
+#hop-truc.ok .big i { background: #12a150; } #hop-truc.bad .big i { background: #d92d20; } #hop-truc.wait .big i { background: #f5a524; }
+#hop-truc .card { background: var(--hp-panel); border: 1px solid var(--hp-line); border-radius: 14px; padding: 14px 16px; }
+#hop-truc ul { margin: 6px 0 0; padding-left: 20px; color: var(--hp-muted); font-size: 15px; }
+#hop-truc button { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--hp-brand); background: var(--hp-brand); color: #fff; cursor: pointer; justify-self: start; }
+#hop-truc small { color: var(--hp-muted); }
 """
 HOP_PICK = """<div id="hop-pick" hidden><div class="box">
   <h1>An Tâm</h1><p>Chọn bộ phận của bạn (máy này sẽ nhớ, lần sau vào thẳng):</p>
@@ -130,6 +144,7 @@ HOP_PICK = """<div id="hop-pick" hidden><div class="box">
   <button type="button" data-app="kho"><i>🏭</i><b>Kho</b><span>Phiếu nhập – xuất, tồn kho, phân tuyến, tài khoản giao hàng</span></button>
   <button type="button" data-app="giao"><i>🚚</i><b>Giao hàng</b><span>Người giao: xem tuyến của mình, báo đã giao kèm ảnh</span></button>
   <button type="button" data-app="cc"><i>🕒</i><b>Chấm công</b><span>Máy chấm công ở cửa (khuôn mặt, thẻ QR), bảng công – dành cho quản lý</span></button>
+  <button type="button" data-app="truc"><i>🔄</i><b>Máy trực đồng bộ</b><span>Để 1 máy luôn mở trang này: tự chuyển đơn Đóng hàng → Kho → Giao hàng Google và nhận kết quả giao về, không cần ai dùng web</span></button>
   <h2>Web khác của An Tâm</h2>
   <p class="hp-hint">Mở ở tab mới. Mỗi web có dữ liệu và quyền riêng: chỉ mở được web chủ trang đã mời bạn.</p>
   <nav class="hp-links" aria-label="Web khác của An Tâm">
@@ -137,7 +152,7 @@ HOP_PICK = """<div id="hop-pick" hidden><div class="box">
     <a href="https://claude.ai/artifact/JvUGzUPjrC93AoNzEbnhC9" target="_blank" rel="noopener"><i>🧾</i><b>Kế toán bán hàng</b><span>Doanh thu, hóa đơn bán hàng</span></a>
   </nav>
 </div></div>
-<button type="button" id="hop-switch" hidden title="Chọn lại bộ phận (Đóng hàng / Kho / Giao hàng / Chấm công)">⇄ Bộ phận</button>"""
+<button type="button" id="hop-switch" hidden title="Chọn lại bộ phận (Đóng hàng / Kho / Giao hàng / Chấm công / Máy trực)">⇄ Bộ phận</button>"""
 HOP_JS = r"""
 // Trang gộp: mỗi lần mở chỉ chạy 1 web (Đóng hàng hoặc Kho; Giao hàng = web Kho ở chế độ người giao) – các web dùng chung kho dữ liệu
 (function () {
@@ -156,7 +171,7 @@ HOP_JS = r"""
     document.body.appendChild(document.getElementById(a[1]).content.cloneNode(true));
     document.title = a[0];
     a[2]();
-    if (k === 'dh' || k === 'cc') setTimeout(bg, 6000);
+    if (k === 'dh' || k === 'cc') { setTimeout(bg, 6000); bgWatch(k); }
     // nút đổi bộ phận: web Kho thêm vào cuối menu trái, web Đóng hàng thêm vào hàng mục, Giao hàng để nút nổi nhỏ ở góc
     setTimeout(function () {
       var nav = k === 'kho' && document.getElementById('nav'), tabs = k === 'dh' && document.getElementById('tabs');
@@ -167,9 +182,65 @@ HOP_JS = r"""
   }
   // Đóng hàng / Chấm công: chạy ẩn web Kho trong khung ẩn (dùng chung claude của trang) để tự nhận đơn Đóng hàng → phân tuyến
   // và đồng bộ với Giao hàng trên Google liên tục, không cần mở web Kho
+  var bgFrame = null, bgStart = 0, pageStart = Date.now();
+  function hm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function bgState() {
+    var b = window.__antamBg || null, now = Date.now();
+    if (!b || !b.alive) return { cls: 'wait', text: now - bgStart < 90000 ? 'Đang khởi động đồng bộ…' : 'Đồng bộ chưa chạy', b: b };
+    if (now - b.alive > 120000) return { cls: 'bad', text: 'Đồng bộ bị treo – đang khởi động lại', b: b };
+    if (b.err) return { cls: b.wait ? 'wait' : 'bad', text: b.err, b: b };
+    return { cls: 'ok', text: b.at ? 'Đồng bộ lúc ' + hm(b.at) : 'Đang đồng bộ…', b: b };
+  }
+  // đèn báo nhỏ góc dưới phải (Đóng hàng / Chấm công) hoặc màn hình Máy trực
+  function bgWatch(k) {
+    var dot = null;
+    if (k !== 'truc') { dot = document.createElement('div'); dot.id = 'hop-bg'; dot.innerHTML = '<i></i><span></span>'; document.body.appendChild(dot); }
+    setInterval(function () {
+      var s = bgState();
+      if (dot) { dot.className = s.cls; dot.lastChild.textContent = s.cls === 'ok' ? s.text : (s.cls === 'bad' ? '⚠ ' : '') + (s.text.length > 60 ? s.text.slice(0, 58) + '…' : s.text); dot.title = s.text; }
+      if (k === 'truc') drawTruc(s);
+      // treo quá 2 phút (hoặc khung ẩn chưa chạy sau 3 phút): tạo lại khung đồng bộ
+      if (bgFrame && ((s.b && s.b.alive && Date.now() - s.b.alive > 120000) || (!s.b && Date.now() - bgStart > 180000))) { bgFrame.remove(); window.__antamBg = null; bg(); }
+      // tải lại cả trang lúc 3 giờ sáng (giữ trang nhẹ, nhận bản mới) – chỉ khi đã mở hơn 2 giờ
+      var h = new Date().getHours();
+      if (h === 3 && Date.now() - pageStart > 7200000) location.reload();
+    }, 5000);
+  }
+  function drawTruc(s) {
+    var el = document.getElementById('hop-truc');
+    if (!el) return;
+    el.className = s.cls;
+    el.querySelector('.st').textContent = s.text;
+    var b = s.b || {};
+    el.querySelector('.info').textContent = (b.dh ? 'Đơn Đóng hàng nhận gần nhất: ' + hm(b.dh) + ' · ' : '') + (b.total ? 'Đã nhận ' + b.total + ' kết quả giao từ lúc mở · ' : '') + 'Mở từ ' + hm(pageStart);
+  }
+  function startTruc() {
+    pick.remove(); document.body.classList.remove('hop-picking');
+    document.title = 'Máy trực đồng bộ An Tâm';
+    var d = document.createElement('div'); d.id = 'hop-truc'; d.className = 'wait';
+    d.innerHTML = '<div class="box"><h1>🔄 Máy trực đồng bộ An Tâm</h1>' +
+      '<div class="card"><div class="big"><i></i><span class="st">Đang khởi động…</span></div><small class="info"></small></div>' +
+      '<div class="card"><b>Máy này đang tự làm (mỗi 30 giây):</b><ul><li>Nhận đơn web Đóng hàng → lập Phân tuyến kho</li>' +
+      '<li>Gửi tuyến, đơn, tài khoản giao hàng sang web Giao hàng trên Google</li><li>Nhận kết quả giao, ảnh, vị trí, hành trình về An Tâm</li></ul></div>' +
+      '<div class="card"><b>Để chạy liên tục:</b><ul><li>Giữ tab này mở, không tắt máy; tắt chế độ ngủ của máy (Cài đặt › Nguồn › Không bao giờ ngủ)</li>' +
+      '<li>Tài khoản claude.ai trên máy này phải có kết nối Google Drive (tài khoản Google giữ thư mục "Giao hàng An Tâm")</li>' +
+      '<li>Lần đầu bấm nút dưới để cho phép dùng Google Drive</li><li>Trang tự khởi động lại khi bị treo và tự tải lại lúc 3 giờ sáng</li></ul></div>' +
+      '<button type="button" id="truc-now">↻ Đồng bộ ngay / Cho phép Google Drive</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#truc-now').onclick = function () {
+      var w = bgFrame && bgFrame.contentWindow;
+      if (w && w.__bgSync) { d.querySelector('.st').textContent = 'Đang đồng bộ…'; w.__bgSync(true).catch(function () {}); }
+      else d.querySelector('.st').textContent = 'Phần đồng bộ đang khởi động – bấm lại sau vài giây';
+    };
+    // giữ màn hình sáng nếu trình duyệt cho phép
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) { /* bỏ qua */ }
+    sw.hidden = false;
+    bg(); bgWatch('truc');
+  }
   function bg() {
+    bgStart = Date.now();
     try {
-      var f = document.createElement('iframe');
+      var f = document.createElement('iframe'); bgFrame = f;
       f.hidden = true; f.title = 'Đồng bộ nền An Tâm'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
       f.style.cssText = 'display:none;width:0;height:0;border:0';
       f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + document.getElementById('hop-kho').innerHTML +
@@ -180,9 +251,10 @@ HOP_JS = r"""
   }
   sw.onclick = function () { put(''); try { localStorage.setItem('mode', JSON.stringify('')); } catch (e) { /* bỏ qua */ } location.reload(); };
   var k = get();
+  if (k === 'truc') return startTruc();
   if (APPS[k]) return start(k);
   document.body.classList.add('hop-picking'); pick.hidden = false;
-  Array.prototype.forEach.call(pick.querySelectorAll('[data-app]'), function (b) { b.onclick = function () { put(b.dataset.app); start(b.dataset.app); }; });
+  Array.prototype.forEach.call(pick.querySelectorAll('[data-app]'), function (b) { b.onclick = function () { put(b.dataset.app); if (b.dataset.app === 'truc') startTruc(); else start(b.dataset.app); }; });
   pick.querySelector('button').focus();
 })();
 """
