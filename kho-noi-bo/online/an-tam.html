@@ -2258,6 +2258,7 @@ function shiftRows(all, d) {
   for (const id of Object.keys(km)) if (km[id] && !m.has(id)) m.set(id, blank(id));
   return [...m.values()].map(r => Object.assign(r, { km: km[r.id] || null, kmDi: kmDiff(km[r.id]) })).sort((a, b) => (!a.id) - (!b.id) || a.name.localeCompare(b.name, 'vi'));
 }
+const XANG_KM = 1100; // tiền xăng xe: đồng / km đi trong ca
 const kgFmt = n => (n ? fmt(Math.round(n * 10) / 10) : '0');
 const vnd = n => fmt(Math.round(n || 0));
 function shiftTable(rows, printing) {
@@ -2265,12 +2266,12 @@ function shiftTable(rows, printing) {
   const kmPh = ref => (/^a:[0-9a-f]{32}$/.test(String(ref || '')) ? '/_blob/' + String(ref).slice(2) : '');
   const kmCell = (r, k) => (r.km && kmHas(r.km[k]) ? `${fmt(r.km[k])}${!printing && kmPh(r.km[k + 'Photo']) ? ` <a href="${esc(kmPh(r.km[k + 'Photo']))}" target="_blank" rel="noopener" title="Xem ảnh đồng hồ">📷</a>` : ''}${!printing && r.km[k + 'At'] ? `<div class="muted small">lúc ${esc(String(r.km[k + 'At']).slice(11, 16))}</div>` : ''}` : '<span class="muted">—</span>');
   const kmDi = r => (r.kmDi != null ? fmt(r.kmDi) : r.km && kmHas(r.km.end) && kmHas(r.km.start) ? '<span style="color:var(--bad)">⚠ cuối nhỏ hơn đầu</span>' : '—');
-  return `<table class="${printing ? 't1p' : ''}"><thead><tr><th>Người giao</th><th>Tuyến</th><th class="n">Điểm giao<br><small>đã giao / tổng</small></th><th class="n">Km đầu ca</th><th class="n">Km cuối ca</th><th class="n">Km đi</th>
+  return `<table class="${printing ? 't1p' : ''}"><thead><tr><th>Người giao</th><th>Tuyến</th><th class="n">Điểm giao<br><small>đã giao / tổng</small></th><th class="n">Km đầu ca</th><th class="n">Km cuối ca</th><th class="n">Km đi</th><th class="n">Tiền xăng (đ)<br><small>${fmt(XANG_KM)}đ × km</small></th>
     <th class="n">Trọng lượng (kg)<br><small>theo đơn</small></th><th class="n">Kg đã giao</th><th class="n">Doanh thu (đ)<br><small>theo đơn</small></th><th class="n">Doanh thu đã giao (đ)</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="small">${esc([...r.routes].join(', '))}</td><td class="n">${r.ok} / ${r.n}</td>
-      <td class="n">${kmCell(r, 'start')}</td><td class="n">${kmCell(r, 'end')}</td><td class="n"><b>${kmDi(r)}</b></td>
+      <td class="n">${kmCell(r, 'start')}</td><td class="n">${kmCell(r, 'end')}</td><td class="n"><b>${kmDi(r)}</b></td><td class="n">${r.kmDi != null ? vnd(r.kmDi * XANG_KM) : '—'}</td>
       <td class="n">${kgFmt(r.kg)}</td><td class="n">${kgFmt(r.kgOk)}</td><td class="n">${vnd(r.dt)}</td><td class="n"><b>${vnd(r.dtOk)}</b></td></tr>`).join('')}
-    <tr class="sum"><td colspan="2"><b>Tổng ca</b></td><td class="n"><b>${t.ok} / ${t.n}</b></td><td></td><td></td><td class="n"><b>${fmt(t.km)}</b></td><td class="n"><b>${kgFmt(t.kg)}</b></td><td class="n"><b>${kgFmt(t.kgOk)}</b></td><td class="n"><b>${vnd(t.dt)}</b></td><td class="n"><b>${vnd(t.dtOk)}</b></td></tr>
+    <tr class="sum"><td colspan="2"><b>Tổng ca</b></td><td class="n"><b>${t.ok} / ${t.n}</b></td><td></td><td></td><td class="n"><b>${fmt(t.km)}</b></td><td class="n"><b>${vnd(t.km * XANG_KM)}</b></td><td class="n"><b>${kgFmt(t.kg)}</b></td><td class="n"><b>${kgFmt(t.kgOk)}</b></td><td class="n"><b>${vnd(t.dt)}</b></td><td class="n"><b>${vnd(t.dtOk)}</b></td></tr>
     </tbody></table>`;
 }
 const GH_ST = { ok: 'Đã giao', fail: 'Không giao được', wait: 'Chưa giao' };
@@ -2316,7 +2317,7 @@ function viewTrack(main) {
         <div class="wait"><div class="v">${fmt(n - ok - bad)}</div><div class="k">Chưa giao</div></div>
         <div><div class="v">${n ? Math.round(ok * 100 / n) : 0}%</div><div class="k">Hoàn thành</div></div></div>
       ${ghBar(n, ok, bad)}
-      ${n || Object.keys(S.gh.km[d] || {}).length ? `<details class="shift" ${store('ghShift') === false ? '' : 'open'} id="g-shift"><summary><b>🚚 Tổng kết ca theo người giao</b> – km đi (người giao nhập km đầu / cuối ca trên web Giao hàng), tổng trọng lượng và doanh thu</summary>
+      ${n || Object.keys(S.gh.km[d] || {}).length ? `<details class="shift" ${store('ghShift') === false ? '' : 'open'} id="g-shift"><summary><b>🚚 Tổng kết ca theo người giao</b> – km đi (người giao nhập km đầu / cuối ca trên web Giao hàng), tiền xăng, tổng trọng lượng và doanh thu</summary>
         <div class="tw" style="margin-top:8px">${shiftTable(shiftRows(all, d), false)}</div>
         <p class="hint" style="margin:6px 0 0">Kg và doanh thu = số lượng trên đơn × <b>Kg / đơn vị</b> và <b>Giá bán / đơn vị</b> của từng sản phẩm (mục Định mức &amp; cài đặt › Sản phẩm); tuyến kebab 123 theo giá Tuyến 123.
         "Đã giao" chỉ cộng các điểm người giao đã bấm Đã giao.${(S.cfg.products || []).some(p => giaOf(p)) ? '' : ' <b style="color:var(--bad)">Chưa nhập Kg / Giá bán cho sản phẩm nào – vào Định mức &amp; cài đặt để nhập.</b>'}</p></details>` : ''}
@@ -7226,6 +7227,7 @@ const GiaoHang = (() => {
     for (const [i, n] of Object.entries(r.qty || {})) { const q = Number(n) || 0; if (q <= 0) continue; out.kg += q * (Number(V.kg[i]) || 0); out.dt += q * (Number(gia[i]) || 0); }
     return out;
   }
+  const XANG_KM = 1100; // tiền xăng xe: đồng / km
   function shiftCard() {
     const D = st.data, all = D.routes.flatMap(g => g.rows), K = D.km || {};
     let kg = 0, dt = 0, kgOk = 0, dtOk = 0, ok = 0;
@@ -7235,6 +7237,7 @@ const GiaoHang = (() => {
     return `<section class="gh-card gh-shift"><h3>📊 Ca của bạn${st.driver ? ' – ' + esc(st.driver.name || st.driver.nick) : ''}</h3>
       <div class="gh-shift-grid">
         <div><b>${km != null ? esc(fmt(km)) : '—'}</b><small>km đi${km == null ? (kmHas(K.start) ? ' (chưa nhập km cuối ca)' : ' (nhập km đầu / cuối ca bên dưới)') : ''}</small></div>
+        <div><b>${km != null ? vnd(km * XANG_KM) + 'đ' : '—'}</b><small>tiền xăng<br>(${esc(fmt(XANG_KM))}đ × km)</small></div>
         <div><b>${ok}/${all.length}</b><small>khách đã giao</small></div>
         <div><b>${kgT(kgOk)}</b><small>kg đã giao<br>/ ${kgT(kg)} kg theo đơn</small></div>
         <div><b>${vnd(dtOk)}đ</b><small>doanh thu đã giao<br>/ ${vnd(dt)}đ theo đơn</small></div>

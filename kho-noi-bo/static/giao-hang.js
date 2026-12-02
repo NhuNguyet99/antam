@@ -237,6 +237,7 @@ const GiaoHang = (() => {
     for (const [i, n] of Object.entries(r.qty || {})) { const q = Number(n) || 0; if (q <= 0) continue; out.kg += q * (Number(V.kg[i]) || 0); out.dt += q * (Number(gia[i]) || 0); }
     return out;
   }
+  const XANG_KM = 1100; // tiền xăng xe: đồng / km
   function shiftCard() {
     const D = st.data, all = D.routes.flatMap(g => g.rows), K = D.km || {};
     let kg = 0, dt = 0, kgOk = 0, dtOk = 0, ok = 0;
@@ -246,6 +247,7 @@ const GiaoHang = (() => {
     return `<section class="gh-card gh-shift"><h3>📊 Ca của bạn${st.driver ? ' – ' + esc(st.driver.name || st.driver.nick) : ''}</h3>
       <div class="gh-shift-grid">
         <div><b>${km != null ? esc(fmt(km)) : '—'}</b><small>km đi${km == null ? (kmHas(K.start) ? ' (chưa nhập km cuối ca)' : ' (nhập km đầu / cuối ca bên dưới)') : ''}</small></div>
+        <div><b>${km != null ? vnd(km * XANG_KM) + 'đ' : '—'}</b><small>tiền xăng<br>(${esc(fmt(XANG_KM))}đ × km)</small></div>
         <div><b>${ok}/${all.length}</b><small>khách đã giao</small></div>
         <div><b>${kgT(kgOk)}</b><small>kg đã giao<br>/ ${kgT(kg)} kg theo đơn</small></div>
         <div><b>${vnd(dtOk)}đ</b><small>doanh thu đã giao<br>/ ${vnd(dt)}đ theo đơn</small></div>
