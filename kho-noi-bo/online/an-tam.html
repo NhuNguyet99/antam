@@ -1279,6 +1279,7 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
 .gh-km .gh-km-row .gh-input { margin: 0; text-align: right; }
 .gh-km .gh-km-sum { margin: 10px 0 0; font-size: 1.05rem; }
 @media (max-width: 420px) { .gh-km .gh-km-row { grid-template-columns: 1fr auto; } .gh-km .gh-km-row > span { grid-column: 1 / -1; } }
+.gh-km .gh-km-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 </style>
 <div id="app">
   <aside id="sidebar">
@@ -7183,7 +7184,8 @@ const GiaoHang = (() => {
         <button class="gh-btn ${kmHas(K[k]) && !pend.ref && pend.val == null ? '' : 'primary'}" data-kmsave="${k}" ${pend.busy ? 'disabled' : ''}>${kmHas(K[k]) && !pend.ref && pend.val == null ? 'Sửa' : 'Lưu'}</button></div>
         <div class="gh-km-ph"><label class="gh-btn sm gh-file">📷 ${ph ? 'Chụp lại đồng hồ' : 'Chụp đồng hồ – tự đọc số'}<input type="file" accept="image/*" capture="environment" data-kmpick="${k}"></label>
           ${ph ? `<img class="gh-km-img" data-kmref="${esc(ph)}" alt="Ảnh đồng hồ km ${lab}">` : ''}
-          ${pend.msg ? `<span class="gh-small ${pend.err ? 'gh-red' : 'gh-muted'}">${esc(pend.msg)}</span>` : ''}</div></div>`;
+          ${pend.msg ? `<span class="gh-small ${pend.err ? 'gh-red' : 'gh-muted'}">${esc(pend.msg)}</span>` : ''}</div>
+        ${(pend.alts || []).length && pend.val != null ? `<div class="gh-km-alt"><span class="gh-small gh-muted">Không đúng? Bấm số đúng:</span>${pend.alts.map(n => `<button class="gh-btn sm" data-kmalt="${k}" data-n="${n}">${esc(fmt(n))}</button>`).join('')}</div>` : ''}</div>`;
     };
     return `<section class="gh-card gh-km" id="gh-km"><h3>🚗 Số km ca giao</h3>
       <p class="gh-muted gh-small">Chụp đồng hồ xe lúc <b>bắt đầu</b> và lúc <b>kết thúc</b> ca giao – trang tự đọc số km (kiểm tra lại số rồi bấm <b>Lưu</b>), hoặc gõ tay. Kho tính km đi được trong ca.</p>
@@ -7211,6 +7213,11 @@ const GiaoHang = (() => {
     });
     $$('[data-km]', box).forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $(`[data-kmsave="${i.dataset.km}"]`, box).click(); } });
     $$('[data-km]', box).forEach(i => i.oninput = () => { const p = (st.kmPend || {})[i.dataset.km]; if (p) p.val = null; });
+    $$('[data-kmalt]', box).forEach(b => b.onclick = () => {
+      const k = b.dataset.kmalt, p = (st.kmPend || {})[k]; if (!p) return;
+      const n = Number(b.dataset.n); p.alts = [p.val].concat((p.alts || []).filter(x => x !== n)).filter(x => x != null).slice(0, 3); p.val = n;
+      p.msg = `Đã chọn ${fmt(n)} km – kiểm tra rồi bấm Lưu`; p.err = false; redrawKm();
+    });
     $$('[data-kmpick]', box).forEach(i => i.onchange = () => { const f = i.files && i.files[0]; i.value = ''; if (f) kmPhoto(i.dataset.kmpick, f); });
     $$('[data-kmref]', box).forEach(img => {
       photoSrc(img.dataset.kmref).then(src => { if (src) { img.src = src; img.onclick = () => viewPhoto(src); } else img.remove(); });
@@ -7223,12 +7230,14 @@ const GiaoHang = (() => {
     const p = st.kmPend[k] = { busy: true, msg: 'Đang đọc số trên ảnh…' };
     redrawKm();
     const K = (st.data && st.data.km) || {};
-    const [num, ref] = await Promise.all([
+    const [res, ref] = await Promise.all([
       ocrKm(file, k === 'end' && kmHas(K.start) ? Number(K.start) : null).catch(e => { console.warn('ocr', e); return null; }),
       compress(file, 'Đồng hồ km ' + (k === 'start' ? 'đầu ca' : 'cuối ca')).then(d => call('POST', 'kmphoto', { date: st.date, which: k, data: d })).then(r => r && r.ref).catch(e => { p.upErr = e.message; return null; }),
     ]);
     if (st.kmPend[k] !== p) return;
     p.busy = false; p.ref = ref || null;
+    const num = res ? res.best : null;
+    p.alts = res ? res.alts : [];
     if (num != null) { p.val = num; p.msg = `Đọc được ${fmt(num)} km – kiểm tra đúng số trên đồng hồ rồi bấm Lưu${ref ? '' : ' (ảnh chưa gửi được: ' + (p.upErr || 'lỗi mạng') + ')'}`; p.err = false; }
     else { p.msg = `Chưa đọc được số – gõ số km vào ô rồi bấm Lưu${ref ? ' (ảnh đã gửi kèm)' : ''}`; p.err = true; }
     redrawKm();
@@ -7243,38 +7252,84 @@ const GiaoHang = (() => {
     if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = TESS; s.onload = () => res(window.Tesseract); s.onerror = () => { tessP = null; rej(new Error('Không tải được bộ đọc số')); }; document.head.appendChild(s); });
     return tessP;
   }
-  async function ocrPrep(file, invert) {
+  // ảnh → canvas xám, giãn tương phản; tùy chọn: cắt giữa ảnh, đảo màu, nhị phân (Otsu) + làm đậm nét (nối các vạch số 7 đoạn)
+  async function ocrImage(file) {
     const url = URL.createObjectURL(file);
-    try {
-      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-      const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-      const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
-      const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
-      let lo = 255, hi = 0;
-      for (let i = 0; i < a.length; i += 4) { const g = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; a[i] = g; if (g < lo) lo = g; if (g > hi) hi = g; }
-      const sc = 255 / Math.max(1, hi - lo);
-      for (let i = 0; i < a.length; i += 4) { let g = (a[i] - lo) * sc; if (invert) g = 255 - g; a[i] = a[i + 1] = a[i + 2] = g; }
-      x.putImageData(d, 0, 0);
-      return c;
-    } finally { URL.revokeObjectURL(url); }
+    try { return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Không đọc được ảnh')); i.src = url; }); }
+    finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
   }
+  function ocrPrep(img, o) {
+    let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+    if (o.crop) { sx = sw * 0.12; sy = sh * 0.25; sw *= 0.76; sh *= 0.5; }
+    const k = Math.min((o.max || 1400) / Math.max(sw, sh), o.crop ? 2 : 1);
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    const x = c.getContext('2d'); x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const W = c.width, H = c.height, d = x.getImageData(0, 0, W, H), a = d.data, g = new Uint8ClampedArray(W * H);
+    let lo = 255, hi = 0;
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) { const v = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; g[j] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const sc = 255 / Math.max(1, hi - lo);
+    for (let j = 0; j < g.length; j++) { let v = (g[j] - lo) * sc; if (o.inv) v = 255 - v; g[j] = v; }
+    if (o.bin) {
+      const hist = new Array(256).fill(0); for (let j = 0; j < g.length; j++) hist[g[j]]++;
+      let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+      let sB = 0, wB = 0, best = 0, th = 128;
+      for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = g.length - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; th = t; } }
+      for (let j = 0; j < g.length; j++) g[j] = g[j] > th ? 255 : 0;
+      // làm đậm nét tối (lọc min theo hàng rồi theo cột): các vạch rời của số điện tử liền thành nét
+      const r = Math.max(1, Math.round(Math.min(W, H) / (o.crop ? 140 : 220)));
+      const tmp = new Uint8ClampedArray(g.length);
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { let m = 255; for (let q = -r; q <= r; q++) { const z = xx + q; if (z >= 0 && z < W && g[y * W + z] < m) m = g[y * W + z]; } tmp[y * W + xx] = m; }
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { let m = 255; for (let q = -r; q <= r; q++) { const z = y + q; if (z >= 0 && z < H && tmp[z * W + xx] < m) m = tmp[z * W + xx]; } g[y * W + xx] = m; }
+      // vùng tối dính mép ảnh (khung đồng hồ, nền ngoài màn hình) → trắng, để bộ đọc chỉ thấy các chữ số
+      const st = [];
+      for (let xx = 0; xx < W; xx++) { st.push(xx, (H - 1) * W + xx); }
+      for (let y = 0; y < H; y++) { st.push(y * W, y * W + W - 1); }
+      while (st.length) { const q = st.pop(); if (g[q]) continue; g[q] = 255; const y = (q / W) | 0, xx = q - y * W; if (xx > 0) st.push(q - 1); if (xx < W - 1) st.push(q + 1); if (y > 0) st.push(q - W); if (y < H - 1) st.push(q + W); }
+    }
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) a[i] = a[i + 1] = a[i + 2] = g[j];
+    x.putImageData(d, 0, 0);
+    return c;
+  }
+  /* Đọc số km: đồng hồ cơ (số in trên trống) và đồng hồ điện tử (số 7 đoạn trên màn LCD, chữ tối nền sáng hoặc chữ sáng nền tối).
+     Nhiều lượt: ảnh gốc / đảo màu / nhị phân + làm đậm nét (cho số 7 đoạn), cả ảnh và vùng giữa ảnh; mỗi dãy số được chấm điểm
+     theo độ tin cậy của bộ đọc, độ dài (km thường 4–6 số) và khoảng hợp lý (km cuối ca ≥ km đầu ca, chênh < 2000).
+     Đồng hồ cơ có ô số lẻ (0,1 km) ở cuối: thêm phương án bỏ số cuối. Trả về {best, alts} (alts: các số khác để người giao bấm chọn). */
   async function ocrKm(file, after) {
     const T = await loadTess();
+    const img = await ocrImage(file);
     const w = await T.createWorker('eng');
+    const best = {}, seen = {};
+    const add = (n, sc, pass) => {
+      if (!(n >= 100) || n > 9999999) return;
+      if (after != null) { if (n >= after && n - after < 2000) sc += 60; else if (n < after) sc -= 40; }
+      best[n] = Math.max(best[n] == null ? -1e9 : best[n], sc); seen[n] = seen[n] || new Set(); if (pass >= 0) seen[n].add(pass);
+    };
+    const total = n => best[n] + 18 * Math.max(0, seen[n].size - 1); // đọc ra ở nhiều lượt thì chắc hơn
     try {
-      await w.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '11' });
-      const found = [];
-      for (const inv of [false, true]) {
-        const { data } = await w.recognize(await ocrPrep(file, inv));
-        (String(data.text || '').match(/\d{3,7}/g) || []).forEach(t => found.push(t));
+      // thứ tự lượt đọc (đã thử với đồng hồ cơ và điện tử): đọc cả dòng (psm 7) ảnh nhỏ thường / đảo màu / vùng giữa;
+      // vùng giữa nhị phân + đảo màu (đồng hồ cơ chữ trắng trên ô đen); rồi các cách khác và ảnh lớn
+      const passes = [{ psm: '7' }, { psm: '7', inv: true }, { psm: '7', crop: true }, { psm: '7', crop: true, bin: true, inv: true }, { psm: '7', bin: true, inv: true },
+        { psm: '7', crop: true, bin: true }, { psm: '11' }, { psm: '6', crop: true }, { psm: '11', crop: true, bin: true, inv: true }, { psm: '7', max: 1100 }, { psm: '7', max: 1100, crop: true }];
+      for (let pi = 0; pi < passes.length; pi++) {
+        const o = Object.assign({ max: 640 }, passes[pi]);
+        await w.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: o.psm });
+        const { data } = await w.recognize(ocrPrep(img, o));
+        for (const wd of data.words || []) {
+          const t = String(wd.text || '').replace(/\D/g, '');
+          if (t.length < 3 || t.length > 8) continue;
+          const conf = Number(wd.confidence) || 0, len = t.length;
+          add(Number(t), conf + (len === 3 ? -45 : len === 4 ? 5 : len <= 6 ? 30 : len === 7 ? 10 : -10), pi);
+          if (len >= 6) add(Number(t.slice(0, -1)), conf - 10, -1); // ô số lẻ 0,1 km của đồng hồ cơ (không tính là đọc trùng)
+        }
+        if (pi >= 3 && Object.keys(best).some(n => seen[n].size >= 3 && total(n) >= (after != null ? 170 : 120))) break;
       }
-      const nums = Array.from(new Set(found)).map(Number).filter(n => n >= 100);
-      if (!nums.length) return null;
-      if (after != null) { const ok = nums.filter(n => n >= after && n - after < 2000).sort((a, b) => a - b); if (ok.length) return ok[0]; }
-      return nums.sort((a, b) => String(b).length - String(a).length || b - a)[0];
+      // km thường ≥ 4 chữ số: có số ≥ 1000 thì bỏ các số 3 chữ số (vạch tốc độ 100, 120 trên mặt đồng hồ)
+      if (Object.keys(best).some(n => n >= 1000)) Object.keys(best).forEach(n => { if (n < 1000) delete best[n]; });
+      const list = Object.keys(best).sort((p, q) => total(q) - total(p)).map(Number);
+      return list.length ? { best: list[0], alts: list.slice(1, 4) } : null;
     } finally { w.terminate(); }
   }
+
   function bindDays() { $$('.gh-day').forEach(b => b.onclick = () => { setDate(b.dataset.date); window.scrollTo(0, 0); }); }
   function visible(r) {
     const s = (statusOf(r) || {}).status || '';
