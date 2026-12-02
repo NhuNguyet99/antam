@@ -93,7 +93,7 @@ function props_() {
   if (!folder || !inFile) throw err_(503, 'Trang giao hàng chưa cài đặt xong (chủ trang chạy hàm caiDat trong Apps Script).');
   return { folder: folder, inFile: inFile };
 }
-function emptyState_() { return { v: 1, at: nowStr_(), deliveries: {}, locations: {}, tracks: {}, photos: {} }; }
+function emptyState_() { return { v: 1, at: nowStr_(), deliveries: {}, locations: {}, tracks: {}, photos: {}, km: {} }; }
 // CacheService giữ tối đa 100KB mỗi khóa: chia nhỏ
 function cacheGet_(key) {
   const c = CacheService.getScriptCache(), head = c.get(key);
@@ -163,6 +163,7 @@ function prune_(st) {
   Object.keys(st.deliveries).forEach(d => { if (d < old) delete st.deliveries[d]; });
   Object.keys(st.tracks).forEach(k => { if (text_((st.tracks[k] || {}).date) < oldT) delete st.tracks[k]; });
   Object.keys(st.photos).forEach(k => { if (text_((st.photos[k] || {}).date) < old) delete st.photos[k]; });
+  Object.keys(st.km || {}).forEach(k => { if (text_((st.km[k] || {}).date) < old) delete st.km[k]; });
   Object.keys(st.locations).forEach(k => { if (text_((st.locations[k] || {}).at).slice(0, 10) < old) delete st.locations[k]; });
 }
 // bản mới hơn (theo giờ ghi "at") thắng; bằng nhau thì lấy bản của trang này
@@ -181,6 +182,16 @@ function mergedLocations_(out, st) {
 }
 
 /* ------------------------------------------------ chức năng (giống ghApi của web Kho An Tâm) */
+// km đầu / cuối ca: bản mới hơn (theo giờ nhập) giữa An Tâm (out.km) và trang này (st.km)
+function kmOf_(out, st, d, id) {
+  const a = ((out.km || {})[d] || {})[id] || {}, b = (st.km || {})[d + '|' + id] || {}, r = {};
+  ['start', 'end'].forEach(k => {
+    const x = a[k] !== undefined ? a : null, y = b[k] !== undefined ? b : null;
+    const w = !x ? y : !y ? x : text_(y[k + 'At']) >= text_(x[k + 'At']) ? y : x;
+    if (w) { r[k] = w[k]; r[k + 'At'] = w[k + 'At'] || ''; }
+  });
+  return Object.keys(r).length ? r : null;
+}
 function auth_(out, token) {
   const p = text_(token).split('.'), id = p[0], sig = p[1];
   const d = (out.drivers || {})[id];
@@ -204,7 +215,7 @@ function route_(method, action, q, body, token) {
     const keys = {};
     r.routes.forEach(g => (g.rows || []).forEach(x => { keys[custKey_(x)] = 1; }));
     const mine = m => { const o = {}; Object.keys(m).forEach(k => { if (keys[k]) o[k] = m[k]; }); return o; };
-    return { date: d, driver: publicDriver_(id, me), planned: !!r.day, cols: (r.day && r.day.cols) || [], routes: r.routes,
+    return { date: d, driver: publicDriver_(id, me), planned: !!r.day, cols: (r.day && r.day.cols) || [], routes: r.routes, km: kmOf_(out, st, d, id),
       deliveries: r.routes.length ? mine(mergedDeliveries_(out, st, d)) : {}, locations: r.routes.length ? mine(mergedLocations_(out, st)) : {} };
   }
   if (action === 'days' && method === 'GET') {
@@ -260,6 +271,22 @@ function route_(method, action, q, body, token) {
       photos: status ? (body.photos || []).map(text_).filter(x => PHOTO_REF.test(x)).slice(0, 6) : [], gps: status ? cleanGps_(body.gps) : null };
     updateState_(st => { (st.deliveries[d] = st.deliveries[d] || {})[key] = rec; });
     return { ok: true };
+  }
+  if (action === 'km' && method === 'POST') {
+    const d = validDate_(body.date), rec = {};
+    ['start', 'end'].forEach(k => {
+      if (body[k] === undefined || body[k] === null || body[k] === '') return;
+      const v = Number(body[k]);
+      if (!isFinite(v) || v < 0 || v > 9999999) throw err_(400, 'Số km không hợp lệ');
+      rec[k] = Math.round(v * 10) / 10; rec[k + 'At'] = nowStr_();
+    });
+    if (!Object.keys(rec).length) throw err_(400, 'Số km không hợp lệ');
+    const km = updateState_(st => {
+      st.km = st.km || {};
+      st.km[d + '|' + id] = Object.assign({ date: d, driver: id }, st.km[d + '|' + id] || {}, rec);
+      return kmOf_(out, st, d, id);
+    });
+    return { ok: true, km: km };
   }
   if (action === 'track') {
     const d = validDate_(method === 'GET' ? q.date || today_() : body.date), k = d + '|' + id;

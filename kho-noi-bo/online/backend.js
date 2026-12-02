@@ -136,6 +136,7 @@ const Backend = (() => {
     anh: id => dbx().doc(`kho/TP/anh/${id}`),
     gps: () => dbx().doc('config/gps'),
     gas: () => dbx().doc('config/gas'),
+    km: d => dbx().doc(`kho/TP/km/${d}`), // số km đầu / cuối ca người giao {d: {mã người giao: {start, end, startAt, endAt}}}
     logs: () => dbx().collection('log'),
     logDay: d => dbx().doc('log/' + d),
     notice: sid => dbx().doc('notice/' + sid), // thông báo cho từng tài khoản nhân viên
@@ -982,7 +983,7 @@ const Backend = (() => {
   async function gasCfg() { try { return docData(await ref.gas().get()) || {}; } catch (e) { throw dbError(e); } }
   const GAS_ID = /^[A-Za-z0-9_-]{10,80}$/;
   async function gasExport() {
-    const drv = drivers(), out = { v: 1, at: nowStr(), drivers: {}, days: {}, deliveries: {}, locations: await locationsAll() };
+    const drv = drivers(), out = { v: 1, at: nowStr(), drivers: {}, days: {}, deliveries: {}, km: {}, locations: await locationsAll() };
     Object.entries(drv).forEach(([id, d]) => { if (d && d.pin) out.drivers[id] = { nick: d.nick || '', name: d.name || '', phone: d.phone || '', active: d.active !== false, pin: d.pin, salt: d.salt || '' }; });
     const t = today(), from = vnDay(Date.now() / 1000 - 3 * 86400), to = vnDay(Date.now() / 1000 + 2 * 86400);
     const dates = Array.from(new Set(Object.values(st.docs.TP || {}).filter(x => x && x.kind === 'routing' && x.date >= from && x.date <= to).map(x => x.date))).sort();
@@ -990,7 +991,7 @@ const Backend = (() => {
       const per = {};
       let cols = [];
       Object.keys(out.drivers).forEach(id => { const { data, routes } = myRoutes(id, d, drv); if (data) cols = data.cols || cols; if (routes.length) per[id] = routes; });
-      if (Object.keys(per).length) { out.days[d] = { cols, per }; out.deliveries[d] = await deliveriesOf(d); }
+      if (Object.keys(per).length) { out.days[d] = { cols, per }; out.deliveries[d] = await deliveriesOf(d); try { out.km[d] = (docData(await ref.km(d).get()) || {}).d || {}; } catch (e) { out.km[d] = {}; } }
     }
     void t;
     return out;
@@ -1070,6 +1071,21 @@ const Backend = (() => {
         n++;
         void k;
       }
+      for (const rec of Object.values(S.km || {})) {
+        const d = text(rec && rec.date), id = text(rec && rec.driver);
+        if (!d || !drv[id]) continue;
+        try { validDate(d); } catch (e) { continue; }
+        let old;
+        try { old = (((docData(await ref.km(d).get()) || {}).d) || {})[id] || {}; } catch (e) { throw dbError(e); }
+        const patch = {};
+        for (const k of ['start', 'end']) {
+          const v = Number(rec[k]);
+          if (rec[k] === '' || rec[k] == null || !isFinite(v) || v < 0 || v > 9999999) continue;
+          if (text(old[k + 'At']) >= text(rec[k + 'At']) && old[k] !== undefined) continue;
+          patch[k] = Math.round(v * 10) / 10; patch[k + 'At'] = text(rec[k + 'At']);
+        }
+        if (Object.keys(patch).length) { await mergeInto(ref.km(d), { d: { [id]: patch } }, { date: d, d: {} }); n++; }
+      }
       return { ok: true, n, need: Array.from(need).slice(0, 20) };
     }
     throw new ApiError(404, 'Không có chức năng này');
@@ -1097,6 +1113,17 @@ const Backend = (() => {
     if (!d || d.active === false || !sig || sig !== String(d.pin || '').slice(0, 24)) throw new ApiError(401, 'Phiên đăng nhập đã hết hạn hoặc tài khoản bị khóa – hãy đăng nhập lại');
     return [id, d];
   }
+  // {start} hoặc {end}: số km trên đồng hồ xe (0 – 9.999.999), kèm giờ nhập
+  function kmPatch(body) {
+    const out = {};
+    for (const k of ['start', 'end']) {
+      if (body[k] === undefined || body[k] === null || body[k] === '') continue;
+      const v = Number(body[k]);
+      if (!isFinite(v) || v < 0 || v > 9999999) return null;
+      out[k] = Math.round(v * 10) / 10; out[k + 'At'] = text(body[k + 'At']) || nowStr();
+    }
+    return Object.keys(out).length ? out : null;
+  }
   async function ghApi(method, action, q, body, token) {
     if (action === 'login' && method === 'POST') {
       const nick = normNick(body.nick), pin = text(body.pin);
@@ -1113,8 +1140,10 @@ const Backend = (() => {
       const [done, locs] = routes.length ? await Promise.all([deliveriesOf(d), locationsAll()]) : [{}, {}];
       const keys = new Set(routes.flatMap(g => g.rows.map(custKey)));
       const mine = m => Object.fromEntries(Object.entries(m).filter(([k]) => keys.has(k)));
+      let km = null;
+      try { km = ((docData(await ref.km(d).get()) || {}).d || {})[id] || null; } catch (e) { km = null; }
       return { date: d, driver: publicDriver(id, me), planned: !!data, cols: (data && data.cols) || [], routes,
-        deliveries: mine(done), locations: mine(locs) };
+        deliveries: mine(done), locations: mine(locs), km };
     }
     if (action === 'days' && method === 'GET') {
       const dates = Array.from(new Set(Object.values(st.docs.TP || {}).filter(x => x && x.kind === 'routing').map(x => x.date))).sort().reverse().slice(0, 45);
@@ -1167,6 +1196,15 @@ const Backend = (() => {
       await log({ ok: 'Đã giao', fail: 'Không giao được', '': 'Bỏ đánh dấu giao' }[status], `${key} ${d}`, note, 'TP');
       st.who = who;
       return { ok: true };
+    }
+    if (action === 'km' && method === 'POST') {
+      const d = validDate(body.date), rec = kmPatch(body);
+      if (!rec) throw new ApiError(400, 'Số km không hợp lệ');
+      await mergeInto(ref.km(d), { d: { [id]: rec } }, { date: d, d: {} });
+      await asDriver(rec.end !== undefined ? 'Nhập km cuối ca' : 'Nhập km đầu ca', d, String(rec.end !== undefined ? rec.end : rec.start));
+      let km = null;
+      try { km = ((docData(await ref.km(d).get()) || {}).d || {})[id] || null; } catch (e) { km = null; }
+      return { ok: true, km };
     }
     if (action === 'track') {
       const d = validDate(method === 'GET' ? q.date || today() : body.date), r = ref.track(d, id);

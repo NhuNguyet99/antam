@@ -219,15 +219,48 @@ const GiaoHang = (() => {
     main.innerHTML = `<section class="gh-summary">
         <div class="gh-progress"><div style="width:${all.length ? Math.round(done * 100 / all.length) : 0}%"></div></div>
         <div class="gh-sum-line"><b>${done}/${all.length}</b> khách đã giao${fail ? ` · <span class="gh-red">${fail} không giao được</span>` : ''} · ${D.routes.length} tuyến</div>
-      </section>${trkCard()}
+      </section>${kmCard()}${trkCard()}
       <div class="gh-tabs">${tabs.map(([k, l]) => `<button class="gh-tab ${st.filter === k ? 'on' : ''}" data-f="${k}">${esc(l)}</button>`).join('')}</div>
       <input class="gh-search" id="gh-search" placeholder="Tìm khách, mã CRM, địa chỉ, SĐT…" value="${esc(st.search)}">
       <div id="gh-routes"></div>${otherDays}`;
     $$('.gh-tab').forEach(b => b.onclick = () => { st.filter = b.dataset.f; draw(); });
     let t;
     $('#gh-search').oninput = () => { clearTimeout(t); t = setTimeout(() => { st.search = $('#gh-search').value; drawRoutes(); }, 200); };
-    bindDays(); bindTrk();
+    bindDays(); bindTrk(); bindKm();
     drawRoutes();
+  }
+  /* ---------------------------------------------------------- số km đầu ca / cuối ca (đồng hồ xe) */
+  const kmNum = v => { const n = Number(String(v == null ? '' : v).replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : NaN; };
+  const kmHas = v => v !== '' && v != null;
+  function kmCard() {
+    const K = (st.data && st.data.km) || {};
+    const di = kmHas(K.start) && kmHas(K.end) ? Number(K.end) - Number(K.start) : null;
+    const line = (k, lab) => `<label class="gh-km-row"><span>${lab}${K[k + 'At'] ? `<small class="gh-muted"> · đã lưu ${esc(String(K[k + 'At']).slice(11, 16))}</small>` : ''}</span>
+        <input class="gh-input" data-km="${k}" inputmode="numeric" placeholder="số km trên đồng hồ xe" value="${kmHas(K[k]) ? esc(fmt(K[k])) : ''}">
+        <button class="gh-btn ${kmHas(K[k]) ? '' : 'primary'}" data-kmsave="${k}">${kmHas(K[k]) ? 'Sửa' : 'Lưu'}</button></label>`;
+    return `<section class="gh-card gh-km" id="gh-km"><h3>🚗 Số km ca giao</h3>
+      <p class="gh-muted gh-small">Nhập số km trên đồng hồ xe lúc <b>bắt đầu</b> và lúc <b>kết thúc</b> ca giao – kho tính km đi được trong ca.</p>
+      ${line('start', 'Km đầu ca')}${line('end', 'Km cuối ca')}
+      ${di != null ? `<p class="gh-km-sum">${di >= 0 ? `Km đi trong ca: <b>${esc(fmt(di))} km</b>` : '<span class="gh-red">⚠ Km cuối ca nhỏ hơn km đầu ca – kiểm tra lại số đã nhập</span>'}</p>` : ''}
+    </section>`;
+  }
+  function bindKm() {
+    const box = $('#gh-km');
+    if (!box) return;
+    $$('[data-kmsave]', box).forEach(b => b.onclick = async () => {
+      const k = b.dataset.kmsave, inp = $(`[data-km="${k}"]`, box), v = kmNum(inp.value);
+      if (!inp.value.trim() || isNaN(v) || v < 0 || v > 9999999) { toast('Nhập số km trên đồng hồ xe (chỉ số, ví dụ 12345)', true); inp.focus(); return; }
+      const K = (st.data && st.data.km) || {};
+      if (k === 'end' && kmHas(K.start) && v < Number(K.start) && !confirm(`Km cuối ca (${fmt(v)}) nhỏ hơn km đầu ca (${fmt(K.start)}). Vẫn lưu?`)) return;
+      b.disabled = true;
+      const r = await guard(() => call('POST', 'km', { date: st.date, [k]: v }));
+      b.disabled = false;
+      if (!r) return;
+      st.data.km = r.km || Object.assign({}, K, { [k]: v });
+      toast(k === 'start' ? 'Đã lưu km đầu ca' : 'Đã lưu km cuối ca');
+      const el = $('#gh-km'); if (el) { el.outerHTML = kmCard(); bindKm(); }
+    });
+    $$('[data-km]', box).forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $(`[data-kmsave="${i.dataset.km}"]`, box).click(); } });
   }
   function bindDays() { $$('.gh-day').forEach(b => b.onclick = () => { setDate(b.dataset.date); window.scrollTo(0, 0); }); }
   function visible(r) {
