@@ -1280,6 +1280,7 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
 .gh-km .gh-km-sum { margin: 10px 0 0; font-size: 1.05rem; }
 @media (max-width: 420px) { .gh-km .gh-km-row { grid-template-columns: 1fr auto; } .gh-km .gh-km-row > span { grid-column: 1 / -1; } }
 .gh-km .gh-km-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.gh-dir-all { display: inline-block; margin: 0 12px 8px; text-decoration: none; }
 </style>
 <div id="app">
   <aside id="sidebar">
@@ -7346,6 +7347,7 @@ const GiaoHang = (() => {
       return `<section class="gh-route">
         <div class="gh-route-head"><div><div class="gh-route-code">${esc(g.code)}</div><div class="gh-route-name">${esc(g.name || 'Tuyến ' + g.code)}</div></div>
           <div class="gh-route-count"><b>${done}/${g.rows.length}</b><small>đã giao</small></div></div>
+        ${routeDir(g) ? `<a class="gh-btn sm gh-dir-all" href="${esc(routeDir(g))}" target="_blank" rel="noopener">🧭 Chỉ đường cả tuyến (Google Maps, ${Math.min(10, g.rows.filter(r => !statusOf(r)).length)} khách chưa giao)</a>` : ''}
         <details class="gh-load"><summary>Hàng cần mang theo tuyến</summary>${qtyChips(sumQty(g.rows), 'big') || '<p class="gh-muted">Không có số lượng.</p>'}</details>
         ${rows.map(([r, i]) => stopCard(g, r, i)).join('') || '<p class="gh-muted gh-pad">Không có khách nào ở mục đang xem.</p>'}
       </section>`;
@@ -7353,6 +7355,13 @@ const GiaoHang = (() => {
     bindStops(box);
   }
   const locOf = r => (st.data.locations || {})[custKey(r)] || null;
+  // Google Maps chỉ đường lần lượt các khách chưa giao của tuyến (tối đa 10 điểm: 9 điểm dừng + điểm cuối), xuất phát từ vị trí hiện tại
+  function routeDir(g) {
+    const pts = g.rows.filter(r => !statusOf(r)).map(r => { const l = locOf(r); return l && l.lat != null ? coordText(l) : [r.addr || r.q, r.name || r.cust].filter(Boolean).join(', '); }).filter(Boolean).slice(0, 10);
+    if (!pts.length) return '';
+    const dest = pts.pop();
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dest) + (pts.length ? '&waypoints=' + encodeURIComponent(pts.join('|')) : '');
+  }
   const coordText = g => `${g.lat},${g.lng}`;
   // vị trí: tọa độ {lat, lng} hoặc link chia sẻ Google Maps {url} (maps.app.goo.gl/…)
   const gpsLink = g => (g.lat != null ? 'https://www.google.com/maps/search/?api=1&query=' + coordText(g) : g.url);
@@ -7662,7 +7671,17 @@ const GiaoHang = (() => {
     if (!trk.on || trk.lock || document.hidden || !('wakeLock' in navigator)) return;
     try { trk.lock = await navigator.wakeLock.request('screen'); trk.lock.addEventListener('release', () => { trk.lock = null; }); } catch (e) { trk.lock = null; }
   }
-  document.addEventListener('visibilitychange', () => { if (!trk.on) return; if (document.hidden) trkFlush(); else keepAwake(); });
+  // ẩn web (mở Google Maps, nghe gọi…): điện thoại ngừng cho web đọc GPS – gửi nốt điểm đã có; mở lại: bật lại GPS, lấy vị trí ngay
+  document.addEventListener('visibilitychange', () => {
+    if (!trk.on) return;
+    if (document.hidden) { trk.hiddenAt = Date.now(); trkFlush(); return; }
+    keepAwake();
+    const gap = trk.hiddenAt ? Date.now() - trk.hiddenAt : 0; trk.hiddenAt = 0;
+    if (trk.watch != null) navigator.geolocation.clearWatch(trk.watch);
+    trk.watch = navigator.geolocation.watchPosition(onFix, onFixErr, { enableHighAccuracy: true, maximumAge: 15000, timeout: 60000 });
+    navigator.geolocation.getCurrentPosition(pos => { trk.last = null; onFix(pos); trkFlush(); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    if (gap > 60000) { trk.gapMin = Math.round(gap / 60000); drawTrk(); }
+  });
   window.addEventListener('pagehide', () => { if (trk.on) trkFlush(); });
 
   function trkStatusText() {
@@ -7685,7 +7704,9 @@ const GiaoHang = (() => {
         <p class="gh-muted gh-small">Trang GPS riêng của bạn: bấm <b>▶ Bật GPS</b>, điện thoại hỏi quyền <b>Vị trí</b> → <b>Cho phép</b>. Để trang đó mở trong lúc đi giao
         (màn hình sáng) – kho thấy đường đi của bạn. Vẫn bấm <b>Đã giao</b> ở trang này như bình thường.</p>` : ''}
       ${trk.on ? `<button class="gh-btn danger" data-trk="stop">■ Dừng chia sẻ</button>
-        <p class="gh-muted gh-small">Giữ web này mở trên điện thoại trong lúc giao (nên để màn hình sáng) – kho thấy đường đi và vị trí của bạn.</p>`
+        <p class="gh-muted gh-small">Ẩn web để dùng <b>Google Maps</b> chỉ đường vẫn được. Lúc web bị ẩn, điện thoại không cho web đọc GPS; mở lại web là hành trình <b>tự nối tiếp</b>.
+        ${I.live ? 'Kho vẫn thấy bạn liên tục qua link Chia sẻ vị trí Google Maps đã gửi.' : 'Để kho <b>thấy bạn liên tục cả lúc ẩn web</b>: gửi link <b>Chia sẻ vị trí</b> của Google Maps (làm 1 lần mỗi ngày, bấm dòng 🔗 bên dưới).'}</p>
+        ${trk.gapMin ? `<p class="gh-small gh-muted">↻ Đã nối lại hành trình sau ${trk.gapMin} phút ẩn web.</p>` : ''}`
       : st.gpsBlocked && I.gps ? ''
       : st.gpsBlocked ? `<p class="gh-muted gh-small">Trang này chưa đọc được định vị điện thoại. Gửi <b>link Chia sẻ vị trí</b> của Google Maps để kho thấy bạn đang ở đâu;
         đường đi trong ngày ghi theo thứ tự các khách bạn bấm <b>Đã giao</b>. <button class="gh-linkbtn" data-trk="start">Thử bật GPS lại</button></p>`
@@ -7695,7 +7716,7 @@ const GiaoHang = (() => {
       <div class="gh-locline">${I.live ? `<span class="gh-badge ok">🔗 Đã gửi link vị trí trực tiếp</span>
         <a class="gh-link" href="${esc(I.live)}" target="_blank" rel="noopener">xem</a>
         <button class="gh-linkbtn" data-trk="live">Đổi link</button><button class="gh-linkbtn" data-trk="unlive">Bỏ link</button>`
-      : trk.live ? '' : '<button class="gh-linkbtn" data-trk="live">🔗 Gửi link vị trí trực tiếp Google Maps</button>'}</div>
+      : trk.live ? '' : `<button class="${trk.on ? 'gh-btn primary' : 'gh-linkbtn'}" data-trk="live">🔗 Gửi link vị trí trực tiếp Google Maps${trk.on ? ' (để kho thấy bạn cả lúc ẩn web)' : ''}</button>`}</div>
       ${trk.live ? `<div class="gh-panel"><div class="gh-panel-title">🔗 Link vị trí trực tiếp (Google Maps)</div>${steps}
         <input class="gh-input" data-live autocomplete="off" placeholder="Dán link chia sẻ vị trí (maps.app.goo.gl/…)">
         <div class="gh-actions"><button class="gh-btn ok" data-trk="live-save">Gửi cho kho</button><button class="gh-btn" data-trk="live-cancel">Hủy</button></div></div>` : ''}

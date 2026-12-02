@@ -238,3 +238,4 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
 .gh-km .gh-km-sum { margin: 10px 0 0; font-size: 1.05rem; }
 @media (max-width: 420px) { .gh-km .gh-km-row { grid-template-columns: 1fr auto; } .gh-km .gh-km-row > span { grid-column: 1 / -1; } }
 .gh-km .gh-km-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.gh-dir-all { display: inline-block; margin: 0 12px 8px; text-decoration: none; }
