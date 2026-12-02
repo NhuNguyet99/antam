@@ -1285,6 +1285,12 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
 .gh-shift .gh-shift-grid > div { background: var(--gh-soft, #eef6f2); border-radius: 10px; padding: 10px 12px; }
 .gh-shift .gh-shift-grid b { display: block; font-size: 1.35rem; line-height: 1.2; }
 .gh-shift .gh-shift-grid small { color: var(--gh-muted, #5d6b64); font-size: .82rem; }
+.gh-mapbox { display: grid; gap: 6px; margin: 8px 0; }
+.gh-mapbox .gh-map { width: 100%; height: 220px; border: 0; border-radius: 10px; background: #e8efe9; }
+.gh-coordbox .gh-panel-sub { font-size: .85rem; color: var(--gh-muted, #5d6b64); margin-top: 6px; }
+.gh-paste { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.gh-paste .gh-input { margin: 0; }
+.gh-ok-text { color: #0f6e5a; }
 </style>
 <div id="app">
   <aside id="sidebar">
@@ -7469,11 +7475,25 @@ const GiaoHang = (() => {
   }
   // Trang trên claude.ai không được đọc định vị điện thoại: mở Google Maps tại địa chỉ khách → Chia sẻ → Sao chép đường liên kết
   // → quay lại dán (nhận cả link maps.app.goo.gl lẫn tọa độ) – web tự lưu
+  // vị trí vừa lấy (GPS điện thoại): xem trên bản đồ Google Maps trước khi lưu
+  function pickBox(key, g) {
+    const far = g.acc && g.acc > 50;
+    return `<div class="gh-mapbox">
+      ${GAS ? `<iframe class="gh-map" src="https://maps.google.com/maps?q=${esc(coordText(g))}&z=18&output=embed" loading="lazy" title="Bản đồ vị trí khách"></iframe>` : ''}
+      <div class="gh-small">📍 ${esc(coordText(g))}${accText(g)} · <a class="gh-link" href="${esc(gpsLink(g))}" target="_blank" rel="noopener">xem / chỉnh trên Google Maps</a></div>
+      ${far ? `<div class="gh-red gh-small">Sai số lớn (±${Math.round(g.acc)}m) – ra chỗ thoáng, đợi vài giây rồi bấm Lấy lại; hoặc mở Google Maps chạm đúng cửa hàng rồi sao chép link.</div>` : ''}
+      <div class="gh-actions"><button class="gh-btn ok" data-act="loc-pick-save" data-key="${esc(key)}">✓ Lưu vị trí này</button></div>
+    </div>`;
+  }
   function coordBox(p, r) {
+    const href = p.pick ? gpsLink(p.pick) : mapUrl(r || {});
     return `<div class="gh-coordbox">
-      <a class="gh-btn primary" href="${esc(mapUrl(r || {}))}" target="_blank" rel="noopener">🗺 Mở Google Maps</a>
-      <ol class="gh-steps"><li>Chạm vào đúng điểm cửa hàng của khách</li><li>Bấm <b>Chia sẻ</b> → <b>Sao chép đường liên kết</b></li><li>Quay lại đây, dán vào ô dưới – web tự lưu</li></ol>
-      <input class="gh-input" data-coords autocomplete="off" placeholder="Dán link Google Maps vào đây" value="${esc(p.coords || '')}">
+      <div class="gh-panel-sub">Hoặc chọn trên Google Maps:</div>
+      <a class="gh-btn" href="${esc(href)}" target="_blank" rel="noopener">🗺 Mở Google Maps${p.pick ? ' tại vị trí vừa lấy' : ' tìm địa chỉ khách'}</a>
+      <ol class="gh-steps"><li>Chạm giữ vào đúng cửa hàng của khách (thả ghim đỏ)</li><li>Bấm <b>Chia sẻ</b> → <b>Sao chép</b> (Sao chép đường liên kết)</li><li>Quay lại đây – web tự nhận vị trí vừa sao chép, hoặc bấm <b>📋 Dán</b></li></ol>
+      <div class="gh-paste"><input class="gh-input" data-coords autocomplete="off" placeholder="Dán link / tọa độ Google Maps" value="${esc(p.coords || '')}">
+        <button class="gh-btn" data-act="loc-paste" data-key="${esc(r ? custKey(r) : p.key)}">📋 Dán</button></div>
+      ${p.clip ? `<div class="gh-small gh-ok-text">Đã nhận vị trí vừa sao chép từ Google Maps – bấm <b>Lưu</b> bên dưới.</div>` : ''}
     </div>`;
   }
   function confirmPanel(key, p, loc) {
@@ -7496,8 +7516,9 @@ const GiaoHang = (() => {
     return `<div class="gh-panel">
       <div class="gh-panel-title">📌 Vị trí của khách</div>
       <p class="gh-muted gh-small">Làm 1 lần cho mỗi khách – lần sau bấm địa chỉ hoặc 🧭 Chỉ đường là tới đúng chỗ.</p>
-      ${st.gpsBlocked ? '' : `<button class="gh-btn" data-act="loc-gps" data-key="${esc(key)}">📍 Dùng vị trí hiện tại (đang đứng tại khách)</button>`}
-      ${p.gpsState === 'wait' ? '<div class="gh-muted">Đang lấy vị trí…</div>' : p.gpsErr ? `<div class="gh-red gh-small">${esc(p.gpsErr)}</div>` : ''}
+      ${st.gpsBlocked ? '' : `<button class="gh-btn primary big" data-act="loc-gps" data-key="${esc(key)}">📍 ${p.pick ? 'Lấy lại vị trí hiện tại' : 'Lấy vị trí hiện tại (đang đứng tại khách)'}</button>`}
+      ${p.gpsState === 'wait' ? '<div class="gh-muted">Đang lấy vị trí… (đứng yên vài giây, ra chỗ thoáng để chính xác hơn)</div>' : p.gpsErr ? `<div class="gh-red gh-small">${esc(p.gpsErr)}</div>` : ''}
+      ${p.pick ? pickBox(key, p.pick) : ''}
       ${coordBox(p, rowByKey(key))}
       <div class="gh-actions"><button class="gh-btn ok" data-act="loc-save" data-key="${esc(key)}">Lưu</button>
       ${loc ? `<button class="gh-btn" data-act="loc-clear" data-key="${esc(key)}">Xóa vị trí</button>` : ''}
@@ -7528,6 +7549,15 @@ const GiaoHang = (() => {
     });
   }
   function redraw() { const y = window.scrollY; drawRoutes(); window.scrollTo(0, y); }
+  // đang sửa vị trí khách, quay lại từ Google Maps: thử đọc link vừa sao chép (trình duyệt cho phép thì tự điền, chờ bấm Lưu)
+  document.addEventListener('visibilitychange', async () => {
+    const p = st.panel;
+    if (document.hidden || !p || p.mode !== 'loc' || !navigator.clipboard || !navigator.clipboard.readText) return;
+    let t = '';
+    try { t = (await navigator.clipboard.readText()).trim(); } catch (e) { return; }
+    if (!t || t === p.coords || t === p.clipSeen || !parseLoc(t) || st.panel !== p) return;
+    p.clipSeen = t; p.coords = t; p.clip = true; redraw();
+  });
   function rowByKey(key) { for (const g of st.data.routes) { const r = g.rows.find(x => custKey(x) === key); if (r) return r; } return null; }
 
   async function act(key, action, btn) {
@@ -7548,8 +7578,18 @@ const GiaoHang = (() => {
     if (action === 'gps' && p) { fetchGps(p); return; }
     if (action === 'loc-gps' && p) {
       p.gpsState = 'wait'; p.gpsErr = ''; redraw();
-      try { const g = await getGps(); p.gpsState = ''; await saveLocation(key, g); } catch (e) { p.gpsState = ''; p.gpsErr = e.message; if (st.panel === p) redraw(); }
+      try { p.pick = await getGps(); } catch (e) { p.gpsErr = e.message; }
+      p.gpsState = '';
+      if (st.panel === p) redraw();
       return;
+    }
+    if (action === 'loc-pick-save' && p && p.pick) { await saveLocation(key, p.pick); return; }
+    if (action === 'loc-paste' && p) {
+      let t = '';
+      try { t = await navigator.clipboard.readText(); } catch (e) { t = ''; }
+      const g = parseLoc(t);
+      if (!g) { toast('Chưa có link Google Maps trong bộ nhớ. Trong Google Maps bấm Chia sẻ → Sao chép, hoặc chạm giữ vào ô rồi chọn Dán.', true); const inp = $(`[data-stop="${CSS.escape(key)}"] [data-coords]`); if (inp) inp.focus(); return; }
+      p.coords = t.trim(); await saveLocation(key, g); return;
     }
     if (action === 'loc-save' && p) {
       const g = parseLoc(p.coords);

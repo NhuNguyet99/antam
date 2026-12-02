@@ -243,3 +243,9 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
 .gh-shift .gh-shift-grid > div { background: var(--gh-soft, #eef6f2); border-radius: 10px; padding: 10px 12px; }
 .gh-shift .gh-shift-grid b { display: block; font-size: 1.35rem; line-height: 1.2; }
 .gh-shift .gh-shift-grid small { color: var(--gh-muted, #5d6b64); font-size: .82rem; }
+.gh-mapbox { display: grid; gap: 6px; margin: 8px 0; }
+.gh-mapbox .gh-map { width: 100%; height: 220px; border: 0; border-radius: 10px; background: #e8efe9; }
+.gh-coordbox .gh-panel-sub { font-size: .85rem; color: var(--gh-muted, #5d6b64); margin-top: 6px; }
+.gh-paste { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.gh-paste .gh-input { margin: 0; }
+.gh-ok-text { color: #0f6e5a; }
