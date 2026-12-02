@@ -219,7 +219,7 @@ const GiaoHang = (() => {
     main.innerHTML = `<section class="gh-summary">
         <div class="gh-progress"><div style="width:${all.length ? Math.round(done * 100 / all.length) : 0}%"></div></div>
         <div class="gh-sum-line"><b>${done}/${all.length}</b> khách đã giao${fail ? ` · <span class="gh-red">${fail} không giao được</span>` : ''} · ${D.routes.length} tuyến</div>
-      </section>${kmCard()}${trkCard()}
+      </section>${shiftCard()}${kmCard()}${trkCard()}
       <div class="gh-tabs">${tabs.map(([k, l]) => `<button class="gh-tab ${st.filter === k ? 'on' : ''}" data-f="${k}">${esc(l)}</button>`).join('')}</div>
       <input class="gh-search" id="gh-search" placeholder="Tìm khách, mã CRM, địa chỉ, SĐT…" value="${esc(st.search)}">
       <div id="gh-routes"></div>${otherDays}`;
@@ -228,6 +228,28 @@ const GiaoHang = (() => {
     $('#gh-search').oninput = () => { clearTimeout(t); t = setTimeout(() => { st.search = $('#gh-search').value; drawRoutes(); }, 200); };
     bindDays(); bindTrk(); bindKm();
     drawRoutes();
+  }
+  /* ---------------------------------------------------------- tổng kết ca của người đang đăng nhập: km, kg, doanh thu */
+  function rowVal(r) {
+    const V = st.data.val, out = { kg: 0, dt: 0 };
+    if (!V) return out;
+    const gia = r.grp ? V.gia123 : V.gia;
+    for (const [i, n] of Object.entries(r.qty || {})) { const q = Number(n) || 0; if (q <= 0) continue; out.kg += q * (Number(V.kg[i]) || 0); out.dt += q * (Number(gia[i]) || 0); }
+    return out;
+  }
+  function shiftCard() {
+    const D = st.data, all = D.routes.flatMap(g => g.rows), K = D.km || {};
+    let kg = 0, dt = 0, kgOk = 0, dtOk = 0, ok = 0;
+    for (const r of all) { const v = rowVal(r); kg += v.kg; dt += v.dt; if ((statusOf(r) || {}).status === 'ok') { ok++; kgOk += v.kg; dtOk += v.dt; } }
+    const km = kmHas(K.start) && kmHas(K.end) && Number(K.end) >= Number(K.start) ? Number(K.end) - Number(K.start) : null;
+    const kgT = n => fmt(Math.round(n * 10) / 10), vnd = n => fmt(Math.round(n));
+    return `<section class="gh-card gh-shift"><h3>📊 Ca của bạn${st.driver ? ' – ' + esc(st.driver.name || st.driver.nick) : ''}</h3>
+      <div class="gh-shift-grid">
+        <div><b>${km != null ? esc(fmt(km)) : '—'}</b><small>km đi${km == null ? (kmHas(K.start) ? ' (chưa nhập km cuối ca)' : ' (nhập km đầu / cuối ca bên dưới)') : ''}</small></div>
+        <div><b>${ok}/${all.length}</b><small>khách đã giao</small></div>
+        <div><b>${kgT(kgOk)}</b><small>kg đã giao<br>/ ${kgT(kg)} kg theo đơn</small></div>
+        <div><b>${vnd(dtOk)}đ</b><small>doanh thu đã giao<br>/ ${vnd(dt)}đ theo đơn</small></div>
+      </div>${D.val ? '' : '<p class="gh-muted gh-small">Chưa có giá bán / trọng lượng sản phẩm – nhờ quản lý nhập ở web Đóng hàng › Định mức &amp; cài đặt.</p>'}</section>`;
   }
   /* ---------------------------------------------------------- số km đầu ca / cuối ca (đồng hồ xe) */
   const kmNum = v => { const n = Number(String(v == null ? '' : v).replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : NaN; };
@@ -268,6 +290,7 @@ const GiaoHang = (() => {
       st.data.km = r.km || Object.assign({}, K, { [k]: v });
       if (st.kmPend) delete st.kmPend[k];
       toast(k === 'start' ? 'Đã lưu km đầu ca' : 'Đã lưu km cuối ca');
+      const sc = $('.gh-shift'); if (sc) sc.outerHTML = shiftCard();
       const el = $('#gh-km'); if (el) { el.outerHTML = kmCard(); bindKm(); }
     });
     $$('[data-km]', box).forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $(`[data-kmsave="${i.dataset.km}"]`, box).click(); } });

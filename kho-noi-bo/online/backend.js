@@ -991,7 +991,7 @@ const Backend = (() => {
       const per = {};
       let cols = [];
       Object.keys(out.drivers).forEach(id => { const { data, routes } = myRoutes(id, d, drv); if (data) cols = data.cols || cols; if (routes.length) per[id] = routes; });
-      if (Object.keys(per).length) { out.days[d] = { cols, per }; out.deliveries[d] = await deliveriesOf(d); try { out.km[d] = (docData(await ref.km(d).get()) || {}).d || {}; } catch (e) { out.km[d] = {}; } }
+      if (Object.keys(per).length) { out.days[d] = { cols, per, val: await colValues(cols).catch(() => null) }; out.deliveries[d] = await deliveriesOf(d); try { out.km[d] = (docData(await ref.km(d).get()) || {}).d || {}; } catch (e) { out.km[d] = {}; } }
     }
     void t;
     return out;
@@ -1115,6 +1115,42 @@ const Backend = (() => {
     if (!d || d.active === false || !sig || sig !== String(d.pin || '').slice(0, 24)) throw new ApiError(401, 'Phiên đăng nhập đã hết hạn hoặc tài khoản bị khóa – hãy đăng nhập lại');
     return [id, d];
   }
+  // Giá bán / kg 1 đơn vị của từng cột sản phẩm trong bảng phân tuyến – lấy từ web Đóng hàng (cfg/main: products[].gia / .kg,
+  // chưa nhập thì nhận diện theo bảng giá sỉ An Tâm), dòng tuyến kebab 123 (có grp) theo giá Tuyến 123 (cfg/main.t123.price).
+  // Trả {gia: [], kg: [], gia123: []} cùng thứ tự với cols.
+  const BANG_GIA = [
+    [/\bsot\b.*(sumu?rai|sumuria|samurai)/, 162000, 1], [/\bsot\b.*a?l?g[ei]rian/, 162000, 1], [/\bsot\b.*pho ?mai/, 178200, 1],
+    [/\bsot\b.*mayo/, 162000, 1], [/\bsot\b.*toi/, 162000, 1],
+    [/kebab.*than tre/, 4320, 0], [/kebab.*me ?den/, 2860, 0], [/kebab.*me ?trang/, 2860, 0], [/banh m[iy] kebab|kebab vang/, 2640, 0],
+    [/cay thit.*\b5 ?kg/, 675000, 5], [/cay thit.*\b8 ?kg/, 1080000, 8], [/cay thit.*\b12 ?kg/, 1620000, 12], [/cay thit.*\b15 ?kg/, 2025000, 15], [/cay thit.*\b18 ?kg/, 2430000, 18],
+  ];
+  const GIA_SIZE = { 22: 41250, 25: 49500, 28: 59400, 31: 66000 };
+  const vnNorm = v => text(v).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+  function giaGoiY(name) {
+    const n = vnNorm(name);
+    for (const [re, gia, kg] of BANG_GIA) if (re.test(n)) return { gia, kg };
+    const m = /\b(22|25|28|31) ?cm\b/.exec(n);
+    return m && !/kebab|sot|thit/.test(n) ? { gia: GIA_SIZE[m[1]], kg: 0 } : { gia: 0, kg: 0 };
+  }
+  let giaCache = null;
+  async function colValues(cols) {
+    if (!giaCache || Date.now() - giaCache.at > 60000) {
+      let cfg = {};
+      try { cfg = docData(await dbx().doc('cfg/main').get()) || {}; } catch (e) { cfg = {}; }
+      giaCache = { at: Date.now(), products: Array.isArray(cfg.products) ? cfg.products : [], t1: Object.assign({ p22: 37500, p25: 45000, p28: 0, p31: 0, vang: 2640, den: 0, thit: 125000 }, (cfg.t123 || {}).price || {}) };
+    }
+    const key = v => vnNorm(v).replace(/[^a-z0-9]/g, '');
+    const out = { gia: [], kg: [], gia123: [] };
+    for (const c of cols || []) {
+      const p = giaCache.products.find(x => key(x.name) === key(c)) || {}, g = giaGoiY(p.name || c);
+      const gia = Number(p.gia) || g.gia, kg = Number(p.kg) || g.kg, n = vnNorm(c), t = giaCache.t1;
+      const m = /\b(22|25|28|31) ?cm\b/.exec(n);
+      const k1 = m && !/kebab/.test(n) ? 'p' + m[1] : /^vang$|kebab vang/.test(n) ? 'vang' : /^den$|me ?den/.test(n) ? 'den' : /thit/.test(n) && /kg/.test(n) && !/\d ?kg/.test(n) ? 'thit' : '';
+      out.gia.push(gia); out.kg.push(kg); out.gia123.push(k1 && Number(t[k1]) ? Number(t[k1]) : gia);
+      if (k1 === 'thit') out.kg[out.kg.length - 1] = 1; // cột "CÂY THỊT (KG)" của tuyến 123 ghi số kg
+    }
+    return out;
+  }
   // {start} hoặc {end}: số km trên đồng hồ xe (0 – 9.999.999), kèm giờ nhập
   function kmPatch(body) {
     const out = {};
@@ -1146,8 +1182,9 @@ const Backend = (() => {
       const mine = m => Object.fromEntries(Object.entries(m).filter(([k]) => keys.has(k)));
       let km = null;
       try { km = ((docData(await ref.km(d).get()) || {}).d || {})[id] || null; } catch (e) { km = null; }
+      const val = routes.length ? await colValues((data && data.cols) || []).catch(() => null) : null;
       return { date: d, driver: publicDriver(id, me), planned: !!data, cols: (data && data.cols) || [], routes,
-        deliveries: mine(done), locations: mine(locs), km };
+        deliveries: mine(done), locations: mine(locs), km, val };
     }
     if (action === 'days' && method === 'GET') {
       const dates = Array.from(new Set(Object.values(st.docs.TP || {}).filter(x => x && x.kind === 'routing').map(x => x.date))).sort().reverse().slice(0, 45);

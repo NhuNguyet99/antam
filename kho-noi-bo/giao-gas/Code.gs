@@ -215,7 +215,7 @@ function route_(method, action, q, body, token) {
     const keys = {};
     r.routes.forEach(g => (g.rows || []).forEach(x => { keys[custKey_(x)] = 1; }));
     const mine = m => { const o = {}; Object.keys(m).forEach(k => { if (keys[k]) o[k] = m[k]; }); return o; };
-    return { date: d, driver: publicDriver_(id, me), planned: !!r.day, cols: (r.day && r.day.cols) || [], routes: r.routes, km: kmOf_(out, st, d, id),
+    return { date: d, driver: publicDriver_(id, me), planned: !!r.day, cols: (r.day && r.day.cols) || [], routes: r.routes, km: kmOf_(out, st, d, id), val: (r.day && r.day.val) || null,
       deliveries: r.routes.length ? mine(mergedDeliveries_(out, st, d)) : {}, locations: r.routes.length ? mine(mergedLocations_(out, st)) : {} };
   }
   if (action === 'days' && method === 'GET') {

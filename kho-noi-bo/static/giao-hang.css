@@ -239,3 +239,7 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
 @media (max-width: 420px) { .gh-km .gh-km-row { grid-template-columns: 1fr auto; } .gh-km .gh-km-row > span { grid-column: 1 / -1; } }
 .gh-km .gh-km-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .gh-dir-all { display: inline-block; margin: 0 12px 8px; text-decoration: none; }
+.gh-shift .gh-shift-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.gh-shift .gh-shift-grid > div { background: var(--gh-soft, #eef6f2); border-radius: 10px; padding: 10px 12px; }
+.gh-shift .gh-shift-grid b { display: block; font-size: 1.35rem; line-height: 1.2; }
+.gh-shift .gh-shift-grid small { color: var(--gh-muted, #5d6b64); font-size: .82rem; }
