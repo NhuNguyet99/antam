@@ -188,7 +188,7 @@ function kmOf_(out, st, d, id) {
   ['start', 'end'].forEach(k => {
     const x = a[k] !== undefined ? a : null, y = b[k] !== undefined ? b : null;
     const w = !x ? y : !y ? x : text_(y[k + 'At']) >= text_(x[k + 'At']) ? y : x;
-    if (w) { r[k] = w[k]; r[k + 'At'] = w[k + 'At'] || ''; }
+    if (w) { r[k] = w[k]; r[k + 'At'] = w[k + 'At'] || ''; if (w[k + 'Photo']) r[k + 'Photo'] = w[k + 'Photo']; }
   });
   return Object.keys(r).length ? r : null;
 }
@@ -272,6 +272,16 @@ function route_(method, action, q, body, token) {
     updateState_(st => { (st.deliveries[d] = st.deliveries[d] || {})[key] = rec; });
     return { ok: true };
   }
+  if (action === 'kmphoto' && method === 'POST') { // ảnh đồng hồ km đầu / cuối ca
+    const d = validDate_(body.date), which = text_(body.which) === 'end' ? 'end' : 'start';
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(text_(body.data));
+    if (!m || body.data.length > PHOTO_MAX) throw err_(400, 'Ảnh không hợp lệ (cần ảnh JPEG nhỏ hơn 650KB)');
+    const folder = DriveApp.getFolderById(props_().folder);
+    const it = folder.getFoldersByName('anh'), sub = it.hasNext() ? it.next() : folder.createFolder('anh');
+    const f = sub.createFile(Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/jpeg', d + '-km-' + which + '-' + id + '-' + Date.now() + '.jpg'));
+    updateState_(st => { st.photos[f.getId()] = { date: d, key: 'km-' + which + '-' + id, at: nowStr_() }; });
+    return { ref: 'g:' + f.getId() };
+  }
   if (action === 'km' && method === 'POST') {
     const d = validDate_(body.date), rec = {};
     ['start', 'end'].forEach(k => {
@@ -279,6 +289,8 @@ function route_(method, action, q, body, token) {
       const v = Number(body[k]);
       if (!isFinite(v) || v < 0 || v > 9999999) throw err_(400, 'Số km không hợp lệ');
       rec[k] = Math.round(v * 10) / 10; rec[k + 'At'] = nowStr_();
+      const ph = text_(body[k + 'Photo']);
+      rec[k + 'Photo'] = PHOTO_REF.test(ph) ? ph : '';
     });
     if (!Object.keys(rec).length) throw err_(400, 'Số km không hợp lệ');
     const km = updateState_(st => {

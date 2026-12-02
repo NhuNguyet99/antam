@@ -1081,8 +1081,10 @@ const Backend = (() => {
         for (const k of ['start', 'end']) {
           const v = Number(rec[k]);
           if (rec[k] === '' || rec[k] == null || !isFinite(v) || v < 0 || v > 9999999) continue;
-          if (text(old[k + 'At']) >= text(rec[k + 'At']) && old[k] !== undefined) continue;
-          patch[k] = Math.round(v * 10) / 10; patch[k + 'At'] = text(rec[k + 'At']);
+          const newer = !(text(old[k + 'At']) >= text(rec[k + 'At']) && old[k] !== undefined);
+          if (newer) { patch[k] = Math.round(v * 10) / 10; patch[k + 'At'] = text(rec[k + 'At']); }
+          const ph = mapPhotos(rec[k + 'Photo'] ? [rec[k + 'Photo']] : []);
+          if (ph && ph[0] && (newer || !old[k + 'Photo'])) patch[k + 'Photo'] = ph[0];
         }
         if (Object.keys(patch).length) { await mergeInto(ref.km(d), { d: { [id]: patch } }, { date: d, d: {} }); n++; }
       }
@@ -1121,6 +1123,8 @@ const Backend = (() => {
       const v = Number(body[k]);
       if (!isFinite(v) || v < 0 || v > 9999999) return null;
       out[k] = Math.round(v * 10) / 10; out[k + 'At'] = text(body[k + 'At']) || nowStr();
+      const ph = text(body[k + 'Photo']);
+      if (PHOTO_REF.test(ph)) out[k + 'Photo'] = ph;
     }
     return Object.keys(out).length ? out : null;
   }
@@ -1196,6 +1200,10 @@ const Backend = (() => {
       await log({ ok: 'Đã giao', fail: 'Không giao được', '': 'Bỏ đánh dấu giao' }[status], `${key} ${d}`, note, 'TP');
       st.who = who;
       return { ok: true };
+    }
+    if (action === 'kmphoto' && method === 'POST') { // ảnh đồng hồ km đầu / cuối ca
+      const d = validDate(body.date), which = text(body.which) === 'end' ? 'end' : 'start';
+      return { ref: await savePhoto(d, `km-${which}-${id}`, body.data) };
     }
     if (action === 'km' && method === 'POST') {
       const d = validDate(body.date), rec = kmPatch(body);

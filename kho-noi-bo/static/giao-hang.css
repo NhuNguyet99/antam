@@ -229,6 +229,10 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
   .gh-trk-st { font-size: 18px; }
 }
 
+.gh-km .gh-km-blk { border-top: 1px solid var(--gh-line, #e3e8e5); padding-top: 8px; margin-top: 8px; }
+.gh-km .gh-km-blk:first-of-type { border-top: 0; }
+.gh-km .gh-km-ph { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.gh-km .gh-km-img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
 .gh-km .gh-km-row { display: grid; grid-template-columns: 1fr minmax(110px, 160px) auto; gap: 8px; align-items: center; margin-top: 8px; }
 .gh-km .gh-km-row .gh-input { margin: 0; text-align: right; }
 .gh-km .gh-km-sum { margin: 10px 0 0; font-size: 1.05rem; }

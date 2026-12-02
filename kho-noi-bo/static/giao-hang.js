@@ -235,11 +235,18 @@ const GiaoHang = (() => {
   function kmCard() {
     const K = (st.data && st.data.km) || {};
     const di = kmHas(K.start) && kmHas(K.end) ? Number(K.end) - Number(K.start) : null;
-    const line = (k, lab) => `<label class="gh-km-row"><span>${lab}${K[k + 'At'] ? `<small class="gh-muted"> · đã lưu ${esc(String(K[k + 'At']).slice(11, 16))}</small>` : ''}</span>
-        <input class="gh-input" data-km="${k}" inputmode="numeric" placeholder="số km trên đồng hồ xe" value="${kmHas(K[k]) ? esc(fmt(K[k])) : ''}">
-        <button class="gh-btn ${kmHas(K[k]) ? '' : 'primary'}" data-kmsave="${k}">${kmHas(K[k]) ? 'Sửa' : 'Lưu'}</button></label>`;
+    const P = st.kmPend || {};
+    const line = (k, lab) => {
+      const pend = P[k] || {}, ph = pend.ref || K[k + 'Photo'];
+      return `<div class="gh-km-blk"><div class="gh-km-row"><span>${lab}${K[k + 'At'] ? `<small class="gh-muted"> · đã lưu ${esc(String(K[k + 'At']).slice(11, 16))}</small>` : ''}</span>
+        <input class="gh-input" data-km="${k}" inputmode="numeric" placeholder="số km trên đồng hồ" value="${pend.val != null ? esc(fmt(pend.val)) : kmHas(K[k]) ? esc(fmt(K[k])) : ''}">
+        <button class="gh-btn ${kmHas(K[k]) && !pend.ref && pend.val == null ? '' : 'primary'}" data-kmsave="${k}" ${pend.busy ? 'disabled' : ''}>${kmHas(K[k]) && !pend.ref && pend.val == null ? 'Sửa' : 'Lưu'}</button></div>
+        <div class="gh-km-ph"><label class="gh-btn sm gh-file">📷 ${ph ? 'Chụp lại đồng hồ' : 'Chụp đồng hồ – tự đọc số'}<input type="file" accept="image/*" capture="environment" data-kmpick="${k}"></label>
+          ${ph ? `<img class="gh-km-img" data-kmref="${esc(ph)}" alt="Ảnh đồng hồ km ${lab}">` : ''}
+          ${pend.msg ? `<span class="gh-small ${pend.err ? 'gh-red' : 'gh-muted'}">${esc(pend.msg)}</span>` : ''}</div></div>`;
+    };
     return `<section class="gh-card gh-km" id="gh-km"><h3>🚗 Số km ca giao</h3>
-      <p class="gh-muted gh-small">Nhập số km trên đồng hồ xe lúc <b>bắt đầu</b> và lúc <b>kết thúc</b> ca giao – kho tính km đi được trong ca.</p>
+      <p class="gh-muted gh-small">Chụp đồng hồ xe lúc <b>bắt đầu</b> và lúc <b>kết thúc</b> ca giao – trang tự đọc số km (kiểm tra lại số rồi bấm <b>Lưu</b>), hoặc gõ tay. Kho tính km đi được trong ca.</p>
       ${line('start', 'Km đầu ca')}${line('end', 'Km cuối ca')}
       ${di != null ? `<p class="gh-km-sum">${di >= 0 ? `Km đi trong ca: <b>${esc(fmt(di))} km</b>` : '<span class="gh-red">⚠ Km cuối ca nhỏ hơn km đầu ca – kiểm tra lại số đã nhập</span>'}</p>` : ''}
     </section>`;
@@ -253,14 +260,80 @@ const GiaoHang = (() => {
       const K = (st.data && st.data.km) || {};
       if (k === 'end' && kmHas(K.start) && v < Number(K.start) && !confirm(`Km cuối ca (${fmt(v)}) nhỏ hơn km đầu ca (${fmt(K.start)}). Vẫn lưu?`)) return;
       b.disabled = true;
-      const r = await guard(() => call('POST', 'km', { date: st.date, [k]: v }));
+      const pend = (st.kmPend || {})[k] || {};
+      const r = await guard(() => call('POST', 'km', Object.assign({ date: st.date, [k]: v }, pend.ref ? { [k + 'Photo']: pend.ref } : {})));
       b.disabled = false;
       if (!r) return;
       st.data.km = r.km || Object.assign({}, K, { [k]: v });
+      if (st.kmPend) delete st.kmPend[k];
       toast(k === 'start' ? 'Đã lưu km đầu ca' : 'Đã lưu km cuối ca');
       const el = $('#gh-km'); if (el) { el.outerHTML = kmCard(); bindKm(); }
     });
     $$('[data-km]', box).forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $(`[data-kmsave="${i.dataset.km}"]`, box).click(); } });
+    $$('[data-km]', box).forEach(i => i.oninput = () => { const p = (st.kmPend || {})[i.dataset.km]; if (p) p.val = null; });
+    $$('[data-kmpick]', box).forEach(i => i.onchange = () => { const f = i.files && i.files[0]; i.value = ''; if (f) kmPhoto(i.dataset.kmpick, f); });
+    $$('[data-kmref]', box).forEach(img => {
+      photoSrc(img.dataset.kmref).then(src => { if (src) { img.src = src; img.onclick = () => viewPhoto(src); } else img.remove(); });
+    });
+  }
+  function redrawKm() { const el = $('#gh-km'); if (el) { el.outerHTML = kmCard(); bindKm(); } }
+  // chụp đồng hồ: gửi ảnh (lưu kèm số km để kho đối chiếu) và đọc số trên ảnh ngay trên điện thoại
+  async function kmPhoto(k, file) {
+    st.kmPend = st.kmPend || {};
+    const p = st.kmPend[k] = { busy: true, msg: 'Đang đọc số trên ảnh…' };
+    redrawKm();
+    const K = (st.data && st.data.km) || {};
+    const [num, ref] = await Promise.all([
+      ocrKm(file, k === 'end' && kmHas(K.start) ? Number(K.start) : null).catch(e => { console.warn('ocr', e); return null; }),
+      compress(file, 'Đồng hồ km ' + (k === 'start' ? 'đầu ca' : 'cuối ca')).then(d => call('POST', 'kmphoto', { date: st.date, which: k, data: d })).then(r => r && r.ref).catch(e => { p.upErr = e.message; return null; }),
+    ]);
+    if (st.kmPend[k] !== p) return;
+    p.busy = false; p.ref = ref || null;
+    if (num != null) { p.val = num; p.msg = `Đọc được ${fmt(num)} km – kiểm tra đúng số trên đồng hồ rồi bấm Lưu${ref ? '' : ' (ảnh chưa gửi được: ' + (p.upErr || 'lỗi mạng') + ')'}`; p.err = false; }
+    else { p.msg = `Chưa đọc được số – gõ số km vào ô rồi bấm Lưu${ref ? ' (ảnh đã gửi kèm)' : ''}`; p.err = true; }
+    redrawKm();
+    const inp = $(`[data-km="${k}"]`); if (inp && num == null) inp.focus({ preventScroll: true });
+  }
+  /* đọc số km trên ảnh đồng hồ: Tesseract.js (cdn.jsdelivr.net) chỉ nhận chữ số; thử ảnh thường và ảnh đảo màu (màn LCD chữ sáng nền tối),
+     chọn dãy 3–7 số hợp lý nhất (km cuối ca: lớn hơn km đầu ca, gần nhất) */
+  const TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  let tessP = null;
+  function loadTess() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = TESS; s.onload = () => res(window.Tesseract); s.onerror = () => { tessP = null; rej(new Error('Không tải được bộ đọc số')); }; document.head.appendChild(s); });
+    return tessP;
+  }
+  async function ocrPrep(file, invert) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+      const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+      let lo = 255, hi = 0;
+      for (let i = 0; i < a.length; i += 4) { const g = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; a[i] = g; if (g < lo) lo = g; if (g > hi) hi = g; }
+      const sc = 255 / Math.max(1, hi - lo);
+      for (let i = 0; i < a.length; i += 4) { let g = (a[i] - lo) * sc; if (invert) g = 255 - g; a[i] = a[i + 1] = a[i + 2] = g; }
+      x.putImageData(d, 0, 0);
+      return c;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function ocrKm(file, after) {
+    const T = await loadTess();
+    const w = await T.createWorker('eng');
+    try {
+      await w.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '11' });
+      const found = [];
+      for (const inv of [false, true]) {
+        const { data } = await w.recognize(await ocrPrep(file, inv));
+        (String(data.text || '').match(/\d{3,7}/g) || []).forEach(t => found.push(t));
+      }
+      const nums = Array.from(new Set(found)).map(Number).filter(n => n >= 100);
+      if (!nums.length) return null;
+      if (after != null) { const ok = nums.filter(n => n >= after && n - after < 2000).sort((a, b) => a - b); if (ok.length) return ok[0]; }
+      return nums.sort((a, b) => String(b).length - String(a).length || b - a)[0];
+    } finally { w.terminate(); }
   }
   function bindDays() { $$('.gh-day').forEach(b => b.onclick = () => { setDate(b.dataset.date); window.scrollTo(0, 0); }); }
   function visible(r) {

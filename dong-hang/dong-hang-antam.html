@@ -1280,7 +1280,8 @@ const kgFmt = n => (n ? fmt(Math.round(n * 10) / 10) : '0');
 const vnd = n => fmt(Math.round(n || 0));
 function shiftTable(rows, printing) {
   const t = rows.reduce((a, r) => { ['n', 'ok', 'kg', 'kgOk', 'dt', 'dtOk'].forEach(k => { a[k] += r[k]; }); if (r.kmDi != null) a.km += r.kmDi; return a; }, { n: 0, ok: 0, kg: 0, kgOk: 0, dt: 0, dtOk: 0, km: 0 });
-  const kmCell = (r, k) => (r.km && kmHas(r.km[k]) ? `${fmt(r.km[k])}${!printing && r.km[k + 'At'] ? `<div class="muted small">lúc ${esc(String(r.km[k + 'At']).slice(11, 16))}</div>` : ''}` : '<span class="muted">—</span>');
+  const kmPh = ref => (/^a:[0-9a-f]{32}$/.test(String(ref || '')) ? '/_blob/' + String(ref).slice(2) : '');
+  const kmCell = (r, k) => (r.km && kmHas(r.km[k]) ? `${fmt(r.km[k])}${!printing && kmPh(r.km[k + 'Photo']) ? ` <a href="${esc(kmPh(r.km[k + 'Photo']))}" target="_blank" rel="noopener" title="Xem ảnh đồng hồ">📷</a>` : ''}${!printing && r.km[k + 'At'] ? `<div class="muted small">lúc ${esc(String(r.km[k + 'At']).slice(11, 16))}</div>` : ''}` : '<span class="muted">—</span>');
   const kmDi = r => (r.kmDi != null ? fmt(r.kmDi) : r.km && kmHas(r.km.end) && kmHas(r.km.start) ? '<span style="color:var(--bad)">⚠ cuối nhỏ hơn đầu</span>' : '—');
   return `<table class="${printing ? 't1p' : ''}"><thead><tr><th>Người giao</th><th>Tuyến</th><th class="n">Điểm giao<br><small>đã giao / tổng</small></th><th class="n">Km đầu ca</th><th class="n">Km cuối ca</th><th class="n">Km đi</th>
     <th class="n">Trọng lượng (kg)<br><small>theo đơn</small></th><th class="n">Kg đã giao</th><th class="n">Doanh thu (đ)<br><small>theo đơn</small></th><th class="n">Doanh thu đã giao (đ)</th></tr></thead><tbody>
