@@ -112,7 +112,7 @@ days_dir = os.path.join(base, 'kho', 'TP', 'days')
 days_p = os.path.join(days_dir, D1 + '.json')
 ton_dau = {c: float(p.get('opening_qty') or 0) for c, p in prods.items()}
 K = {k: {} for k in ('sx_dem', 'sx_ngay', 'dc_kk', 'dc_khac', 'x_tuyen', 'x_tn', 'x_123', 'x_khac')}
-x_route, route_name, khac_ly_do = {}, {}, {}
+x_route, route_name, khac_ly_do, dc_ly_do = {}, {}, {}, {}
 d1_vouchers, cho_duyet = [], 0
 day_files = sorted(f for f in os.listdir(days_dir) if f.endswith('.json')) if os.path.isdir(days_dir) else []
 co_ton = bool(prods) and any(f[:-5] < D1 for f in day_files)
@@ -164,6 +164,9 @@ for f in day_files:
                 add(x_route.setdefault(rt, {}), l['c'], q)
             if cat == 'x_khac':
                 khac_ly_do.setdefault(l['c'], []).append('%s %g (%s)' % (no, q, rs.strip()[:60] or 'không ghi lý do'))
+            if cat in ('dc_kk', 'dc_khac'):  # phiếu điều chỉnh: ghi số phiếu, giờ, lý do dòng (không có thì lý do phiếu)
+                ld = str(l.get('n') or '').strip() or rs.strip()
+                dc_ly_do.setdefault(l['c'], []).append('%s %s%s lúc %s (%s)' % (no, '+' if q > 0 else '', '%g' % q, h or '?', ld[:70] or 'không ghi lý do'))
 
 
 def fmt(x):
@@ -179,11 +182,11 @@ def lech(a, b):  # a so với b: 'khop' | 'thieu' | 'thua'
 
 g = lambda dct, c: round(dct.get(c, 0), 3)
 codes = sorted(c for c in (set(A) | set(Btn) | set(C) | {c for dct in K.values() for c in dct}) if c in MA or c in A or c in Btn or c in C)
-ORDER = ['ton_am', 'sx_thieu', 'xuat_thieu', 'xuat_thua', 'x123_thieu', 'x123_thua', 'kiem_ke', 'xuat_khac']
+ORDER = ['ton_am', 'sx_thieu', 'xuat_thieu', 'xuat_thua', 'x123_thieu', 'x123_thua', 'kiem_ke', 'dieu_chinh', 'xuat_khac']
 MUC = {'ton_am': 'loi', 'sx_thieu': 'loi', 'xuat_thieu': 'canh_bao', 'xuat_thua': 'canh_bao', 'x123_thieu': 'canh_bao',
-       'x123_thua': 'canh_bao', 'kiem_ke': 'canh_bao', 'xuat_khac': 'canh_bao'}
+       'x123_thua': 'canh_bao', 'kiem_ke': 'canh_bao', 'dieu_chinh': 'canh_bao', 'xuat_khac': 'canh_bao'}
 KHAU = {'ton_am': 'kho', 'sx_thieu': 'san_xuat', 'xuat_thieu': 'xuat_don', 'xuat_thua': 'xuat_don', 'x123_thieu': 'tuyen_123',
-        'x123_thua': 'tuyen_123', 'kiem_ke': 'kho', 'xuat_khac': 'kho'}
+        'x123_thua': 'tuyen_123', 'kiem_ke': 'kho', 'dieu_chinh': 'kho', 'xuat_khac': 'kho'}
 rows = []
 for c in codes:
     p = prods.get(c) or {}
@@ -193,23 +196,25 @@ for c in codes:
     kk, dk = g(K['dc_kk'], c), g(K['dc_khac'], c)
     xt, xn, x3, xk = g(K['x_tuyen'], c), g(K['x_tn'], c), g(K['x_123'], c), g(K['x_khac'], c)
     t1 = round(t0 + n1 + n2 + kk + dk - xt - xn - x3 - xk, 3)
-    du = round(t0 + n1 - a, 3)  # hàng còn sau khi đi đơn thường (dư ca đêm + tồn)
+    dc = round(kk + dk, 3)  # mọi phiếu điều chỉnh trong ngày (kiểm kê, trả hàng, sản xuất bù, hủy…) – tính vào hàng có
+    dct = (' + điều chỉnh %s' % fmt(dc)) if abs(dc) > 0.001 else ''
+    du = round(t0 + n1 + dc - a, 3)  # hàng còn sau khi đi đơn thường (dư ca đêm + tồn + điều chỉnh)
     r = {'code': c, 'ten': p.get('name', ''), 'dvt': p.get('unit', ''), 'ton_dau': t0, 'sx_dem': n1, 'sx_ngay': n2,
          'dat_thuong': a, 'dat_tn': b, 'dat_123': cc, 'x_tuyen': xt, 'x_tn': xn, 'x_123': x3, 'x_khac': xk,
-         'kiem_ke': kk, 'dieu_chinh': dk, 'ton_cuoi': t1, 'du_sau_don_thuong': du,
+         'kiem_ke': kk, 'dieu_chinh': dk, 'dieu_chinh_tong': dc, 'dieu_chinh_ly_do': dc_ly_do.get(c, []), 'ton_cuoi': t1, 'du_sau_don_thuong': du,
          # trường cũ để trang và biểu đồ đọc được
          'dat': a, 'nhap': round(n1 + n2, 3), 'xuat': round(xt + xn + x3 + xk, 3)}
     khau = []
     if co_ton and t1 < -0.001:
         khau.append(('ton_am', 'Tồn cuối âm %s: xuất nhiều hơn hàng có – thiếu phiếu nhập sản xuất hoặc xuất sai số' % fmt(t1)))
     if c not in KHONG_SX and co_ton:
-        if n1 + n2 < 0.001 and a + b + cc > 0 and lech(t0, a + b + cc) == 'thieu':
-            khau.append(('sx_thieu', 'Không có phiếu nhập sản xuất; tồn đầu %s không đủ đơn %s (thiếu %s) – chưa lập phiếu nhập hoặc chưa làm hàng' % (fmt(t0), fmt(a + b + cc), fmt(a + b + cc - t0))))
+        if n1 + n2 < 0.001 and a + b + cc > 0 and lech(t0 + dc, a + b + cc) == 'thieu':
+            khau.append(('sx_thieu', 'Không có phiếu nhập sản xuất; tồn đầu %s%s = %s không đủ đơn %s (thiếu %s) – chưa lập phiếu nhập hoặc chưa làm hàng' % (fmt(t0), dct, fmt(t0 + dc), fmt(a + b + cc), fmt(a + b + cc - t0 - dc))))
         elif n2 > n1:  # mã sản xuất ban ngày (bánh mì kebab): so cả ngày
-            if a + b + cc > 0 and lech(t0 + n1 + n2, a + b + cc) == 'thieu':
-                khau.append(('sx_thieu', 'Tồn đầu %s + sản xuất trong ngày %s = %s, không đủ đơn cả ngày %s (thường %s + trong ngày %s + tuyến 123 %s)' % (fmt(t0), fmt(n1 + n2), fmt(t0 + n1 + n2), fmt(a + b + cc), fmt(a), fmt(b), fmt(cc))))
-        elif a > 0 and lech(t0 + n1, a) == 'thieu':
-            khau.append(('sx_thieu', 'Tồn đầu %s + sản xuất ca đêm %s = %s, không đủ đơn thường %s (thiếu %s)' % (fmt(t0), fmt(n1), fmt(t0 + n1), fmt(a), fmt(a - t0 - n1))))
+            if a + b + cc > 0 and lech(t0 + n1 + n2 + dc, a + b + cc) == 'thieu':
+                khau.append(('sx_thieu', 'Tồn đầu %s + sản xuất trong ngày %s%s = %s, không đủ đơn cả ngày %s (thường %s + trong ngày %s + tuyến 123 %s)' % (fmt(t0), fmt(n1 + n2), dct, fmt(t0 + n1 + n2 + dc), fmt(a + b + cc), fmt(a), fmt(b), fmt(cc))))
+        elif a > 0 and lech(t0 + n1 + dc, a) == 'thieu':
+            khau.append(('sx_thieu', 'Tồn đầu %s + sản xuất ca đêm %s%s = %s, không đủ đơn thường %s (thiếu %s)' % (fmt(t0), fmt(n1), dct, fmt(t0 + n1 + dc), fmt(a), fmt(a - t0 - n1 - dc))))
     xd, dd = xt + xn, a + b
     if dd > 0 or xd > 0:
         k = lech(xd, dd)
@@ -222,7 +227,10 @@ for c in codes:
         if k != 'khop':
             khau.append(('x123_' + k, 'Tuyến 123: xuất %s, đơn %s (%s %s)' % (fmt(x3), fmt(cc), 'thiếu' if k == 'thieu' else 'thừa', fmt(abs(x3 - cc)))))
     if abs(kk) > 0.001:
-        khau.append(('kiem_ke', 'Kiểm kê điều chỉnh %s%s: %s' % ('+' if kk > 0 else '', fmt(kk), 'hàng thực tế ít hơn sổ – hao hụt hoặc xuất không ghi phiếu' if kk < 0 else 'hàng thực tế nhiều hơn sổ – thiếu phiếu nhập hoặc ghi xuất thừa')))
+        khau.append(('kiem_ke', 'Kiểm kê điều chỉnh %s%s: %s' % ('+' if kk > 0 else '', fmt(kk), 'hàng thực tế ít hơn sổ – hao hụt hoặc xuất không ghi phiếu' if kk < 0 else 'hàng thực tế nhiều hơn sổ – thiếu phiếu nhập hoặc ghi xuất thừa')
+                     + ('' if abs(dk) > 0.001 or not dc_ly_do.get(c) else ' – ' + '; '.join(dc_ly_do.get(c, [])[:4]))))
+    if abs(dk) > 0.001:
+        khau.append(('dieu_chinh', 'Phiếu điều chỉnh %s%s (đã tính vào hàng có và tồn cuối): %s' % ('+' if dc > 0 else '', fmt(dc), '; '.join(dc_ly_do.get(c, [])[:4]))))
     if xk > 0.001:
         khau.append(('xuat_khac', 'Xuất ngoài đơn %s: %s' % (fmt(xk), '; '.join(khac_ly_do.get(c, [])[:3]))))
     khau.sort(key=lambda x: ORDER.index(x[0]))
@@ -302,7 +310,7 @@ if os.path.isdir(log_dir):
                                       'dong': [[e.get('who', '?'), str(e.get('at', ''))[5:16], ', '.join(tr.get('dòng') or []), ((tr.get('v') or {}).get('reason') or '—')]]}})
 
 # ---- tổng hợp theo khâu
-TEN_KHAU = {'san_xuat': 'Sản xuất ca đêm', 'xuat_don': 'Xuất đơn (Đóng hàng → Kho)', 'tuyen_123': 'Tuyến 123', 'kho': 'Kho (tồn, kiểm kê, xuất ngoài đơn)'}
+TEN_KHAU = {'san_xuat': 'Sản xuất ca đêm', 'xuat_don': 'Xuất đơn (Đóng hàng → Kho)', 'tuyen_123': 'Tuyến 123', 'kho': 'Kho (tồn, kiểm kê, điều chỉnh, xuất ngoài đơn)'}
 theo_khau = {}
 for r in rows:
     for x in r['khau']:

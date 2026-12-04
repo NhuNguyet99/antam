@@ -160,8 +160,8 @@ details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600
 
   /* ---------- đánh giá đối chiếu ---------- */
   const DG = { ton_am: ['Tồn âm', 'loi'], thieu_hang: ['Thiếu hàng', 'loi'], sx_thieu: ['Sản xuất thiếu', 'loi'], xuat_thieu: ['Xuất thiếu', 'canh_bao'], xuat_thua: ['Xuất thừa', 'canh_bao'],
-    x123_thieu: ['Tuyến 123 thiếu', 'canh_bao'], x123_thua: ['Tuyến 123 thừa', 'canh_bao'], kiem_ke: ['Kiểm kê lệch', 'canh_bao'], xuat_khac: ['Xuất ngoài đơn', 'canh_bao'], bu_ton: ['Bù bằng tồn', 'canh_bao'], dung: ['Đúng', 'ok'] };
-  const KHAU = { san_xuat: 'Sản xuất ca đêm', xuat_don: 'Xuất đơn (Đóng hàng → Kho)', tuyen_123: 'Tuyến 123', kho: 'Kho: tồn, kiểm kê, xuất ngoài đơn' };
+    x123_thieu: ['Tuyến 123 thiếu', 'canh_bao'], x123_thua: ['Tuyến 123 thừa', 'canh_bao'], kiem_ke: ['Kiểm kê lệch', 'canh_bao'], dieu_chinh: ['Phiếu điều chỉnh', 'canh_bao'], xuat_khac: ['Xuất ngoài đơn', 'canh_bao'], bu_ton: ['Bù bằng tồn', 'canh_bao'], dung: ['Đúng', 'ok'] };
+  const KHAU = { san_xuat: 'Sản xuất ca đêm', xuat_don: 'Xuất đơn (Đóng hàng → Kho)', tuyen_123: 'Tuyến 123', kho: 'Kho: tồn, kiểm kê, điều chỉnh, xuất ngoài đơn' };
   const lvOfRow = x => x.danh_gia ? (DG[x.danh_gia] || [, 'ok'])[1] : (['thieu', 'thua'].includes(x.sx) || x.xk !== 'khop') ? 'canh_bao' : 'ok';
   function dcStat(r) {
     const rows = r.rows || [], cb = r.canh_bao || [];
@@ -263,13 +263,13 @@ details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600
   // bản 2: chuỗi hàng từng mã – tồn đầu + sản xuất → đơn thường → đơn trong ngày → tuyến 123 → tồn cuối
   const pair = (d, x, l) => { const k = Math.abs(x - d) > Math.max(2, Math.abs(d) * 0.02); return `<td class="n" data-l="${l}">${fmt(d)} <span class="muted">/</span> <b>${fmt(x)}</b>${k ? `<span class="dl ${x < d ? 'neg' : 'pos'}">${sg(x - d)}</span>` : ''}</td>`; };
   function dcTable2(rows) {
-    return `<div class="tw"><table class="dc"><thead><tr><th>Sản phẩm</th><th class="n">Tồn đầu</th><th class="n">SX đêm</th><th class="n">SX ngày</th><th class="n">Đơn thường / xuất</th><th class="n">Dư sau đơn thường</th><th class="n">Trong ngày đơn / xuất</th><th class="n">Tuyến 123 đơn / xuất</th><th class="n">Ngoài đơn</th><th class="n">Kiểm kê</th><th class="n">Tồn cuối</th></tr></thead><tbody>
+    return `<div class="tw"><table class="dc"><thead><tr><th>Sản phẩm</th><th class="n">Tồn đầu</th><th class="n">SX đêm</th><th class="n">SX ngày</th><th class="n">Đơn thường / xuất</th><th class="n">Dư sau đơn thường</th><th class="n">Trong ngày đơn / xuất</th><th class="n">Tuyến 123 đơn / xuất</th><th class="n">Ngoài đơn</th><th class="n">Điều chỉnh / kiểm kê</th><th class="n">Tồn cuối</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td><b>${esc(x.ten || x.code)}</b><span class="code">${esc(x.code)}${x.dvt ? ' · ' + esc(x.dvt) : ''}</span></td>
         <td class="n" data-l="Tồn đầu">${fmt(x.ton_dau)}</td><td class="n" data-l="SX đêm">${fmt(x.sx_dem)}</td><td class="n" data-l="SX ngày">${fmt(x.sx_ngay)}</td>
         ${pair(x.dat_thuong, x.x_tuyen, 'Thường đơn/xuất')}
         <td class="n" data-l="Dư sau thường"><b style="${x.du_sau_don_thuong < 0 ? 'color:var(--bad)' : ''}">${fmt(x.du_sau_don_thuong)}</b></td>
         ${pair(x.dat_tn, x.x_tn, 'Trong ngày')}${pair(x.dat_123, x.x_123, 'Tuyến 123')}
-        <td class="n" data-l="Ngoài đơn">${x.x_khac ? fmt(x.x_khac) : ''}</td><td class="n" data-l="Kiểm kê">${x.kiem_ke ? `<b style="color:var(--bad)">${sg(x.kiem_ke)}</b>` : ''}</td>
+        <td class="n" data-l="Ngoài đơn">${x.x_khac ? fmt(x.x_khac) : ''}</td><td class="n" data-l="Điều chỉnh"${(x.dieu_chinh_ly_do || []).length ? ` title="${esc(x.dieu_chinh_ly_do.join('\n'))}"` : ''}>${(x.kiem_ke || x.dieu_chinh) ? `<b style="color:var(--bad)">${sg((x.kiem_ke || 0) + (x.dieu_chinh || 0))}</b>${x.kiem_ke && x.dieu_chinh ? `<span class="dl z">kk ${sg(x.kiem_ke)}</span>` : ''}` : ''}</td>
         <td class="n" data-l="Tồn cuối"><b style="${x.ton_cuoi < 0 ? 'color:var(--bad)' : ''}">${fmt(x.ton_cuoi)}</b></td></tr>
         ${(x.khau || []).length ? `<tr class="whyrow"><td colspan="11"><ul>${x.khau.map(k => `<li><span class="pill p-${esc(k.muc_do)}">${esc((DG[k.k] || [k.k])[0])}</span> ${esc(k.text)}</li>`).join('')}</ul></td></tr>` : ''}`).join('')}
       </tbody></table></div>`;
