@@ -280,7 +280,7 @@ details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600
       return `<div class="kpi ${lv}"><b>${e ? (e.loi || e.canh_bao) : '✓'}</b><span><b style="font-size:inherit">${esc(KHAU[k])}</b><br>${!e ? 'khớp' : [e.loi ? e.loi + ' lỗi' : '', e.canh_bao ? e.canh_bao + ' cần xem' : ''].filter(Boolean).join(', ')}${e && e.ma && e.ma.length ? ': ' + esc(e.ma.slice(0, 3).join(', ')) + (e.ma.length > 3 ? '…' : '') : ''}</span></div>`; }).join('')}</div>`;
   }
   function viewDoiChieu() {
-    if (!S.dc.length) return '<div class="empty"><b>Chưa có đối chiếu nào</b><span>Agent so đơn Đóng hàng với Kho 6 lần mỗi ngày (ngày 7:23, 12:23, 17:23; đêm 22:23, 1:23, 4:23): ngày Kho đã xong (chốt) và ngày Kho đang làm (tạm tính).</span></div>';
+    if (!S.dc.length) return '<div class="empty"><b>Chưa có đối chiếu nào</b><span>Agent so đơn Đóng hàng với Kho 2 tiếng 1 lần (0:23, 2:23, 4:23 … 22:23): ngày Kho đã xong (chốt) và ngày Kho đang làm (tạm tính).</span></div>';
     const r = S.dc.find(x => x.id === S.day) || S.dc[0], st = dcStat(r), ton = !!r.co_ton, rows = r.rows || [];
     const g = k => rows.filter(x => lvOfRow(x) === k), tb = list => r.v === 2 ? dcTable2(list) : dcTable(list, ton);
     const src = (r.nguon_dh || []).map(n => `${/t123/.test(n.ma) ? 'Tuyến 123' : 'Đóng hàng'} sửa lúc ${at(n.at)}`).join(' · ');
