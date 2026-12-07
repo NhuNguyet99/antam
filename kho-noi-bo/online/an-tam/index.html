@@ -57,7 +57,8 @@ body.hop-side-open #hop-back { display: block; }
   #hop-side button .l { display: none; } #hop-side button .s { display: block; }
   #hop-side #hop-bg { margin: auto 4px 0; padding: 6px 2px; justify-content: center; } #hop-side #hop-bg span { display: none; }
 }
-@media print { body.hop-on { overflow: visible; } #hop-side, #hop-edge, #hop-tab, #hop-back { display: none; } #hop-shell { display: block; height: auto; } #hop-main { overflow: visible; } }
+@media print { body.hop-on { overflow: visible; background: #fff; } #hop-main { background: #fff; } #hop-side, #hop-edge, #hop-tab, #hop-back { display: none; } #hop-shell { display: block; height: auto; } #hop-main { overflow: visible; }
+  #hop-main > iframe:not([hidden]) { position: static; display: block; height: var(--hop-print-h, 100vh); overflow: visible; } }
 #hop-truc { display: grid; place-items: center; padding: 24px 16px; background: var(--hp-bg); color: var(--hp-ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #hop-truc .box { width: min(620px, 100%); display: grid; gap: 14px; }
 #hop-truc h1 { margin: 0; font-size: 26px; }

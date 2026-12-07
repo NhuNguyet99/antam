@@ -77,6 +77,14 @@ async function hopKvGoi(x) {
   function get() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function put(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* trình duyệt chặn lưu */ } }
   function js(s) { return '<script>' + s + '<\/script>'; }
+  // in (Ctrl+P): khung phân hệ đang mở cao bằng nội dung của nó (khung đặt tuyệt đối → khi in cao 0 → trang trắng)
+  function printFit() {
+    var f = cur && frames[cur], h = 0;
+    try { var d = f.contentDocument, pa = d.getElementById('print-area'); h = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight); if (pa && d.body.classList.contains('printing')) { var o = pa.getAttribute('style'); pa.setAttribute('style', 'display:block;position:absolute;left:0;top:0;width:1000px;visibility:hidden'); var ph = pa.scrollHeight; if (o == null) pa.removeAttribute('style'); else pa.setAttribute('style', o); if (ph) h = Math.round(ph * 1.15) + 60; } } catch (e) { /* khung chưa mở */ }
+    document.documentElement.style.setProperty('--hop-print-h', h ? h + 'px' : '100vh');
+  }
+  addEventListener('beforeprint', printFit);
+  try { var pm = matchMedia('print'); (pm.addEventListener ? pm.addEventListener.bind(pm, 'change') : pm.addListener.bind(pm))(function (e) { if (e.matches) printFit(); }); } catch (e) { /* trình duyệt cũ */ }
   // giao diện phân hệ: trong <template> (trang 1 tệp) hoặc HOP_TPL (trang tách tệp)
   function hopTpl(id) { var t = window.HOP_TPL && window.HOP_TPL[id]; return t != null ? t : document.getElementById(id).innerHTML; }
   // khung của 1 phân hệ: giao diện (template) + mã phân hệ; claude của khung = claude của trang
