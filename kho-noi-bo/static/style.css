@@ -357,3 +357,37 @@ body.locked #sidebar, body.locked #topbar, body.locked #ro-banner { display: non
 @media (max-width: 560px) {
   .btn { max-width: 100%; white-space: normal; text-align: left; }
 }
+
+/* =================================================== THANH NGANG (giống web Đóng hàng): menu nằm trên, các mục dạng nút tròn */
+#app { flex-direction: column; }
+#sidebar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; width: auto; height: auto; overflow: visible;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 8px 20px;
+  background: var(--panel); color: var(--ink); border-bottom: 1px solid var(--line);
+}
+body[data-wh="NVL"] #sidebar { background: var(--panel); }
+#sidebar .brand { padding: 0; gap: 8px; }
+#sidebar .brand-mark { width: 30px; height: 30px; font-size: .85em; }
+#sidebar .brand-name { color: var(--ink); white-space: nowrap; }
+#sidebar .brand-sub { display: none; }
+.wh-switch { display: flex; gap: 0; margin: 0; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.wh-switch button, body[data-wh="NVL"] .wh-switch button { border: 0; border-radius: 999px; color: var(--muted); padding: 5px 12px; white-space: nowrap; }
+.wh-switch button br { display: none; }
+.wh-switch button small { display: none; }
+.wh-switch button[data-wh="NVL"] small { display: inline; margin-left: .25em; font-size: 1em; font-weight: inherit; opacity: 1; }
+.wh-switch button:hover { background: #f0f2f5; }
+.wh-switch button.on { background: var(--brand); color: #fff; }
+#nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; flex: 1 1 100%; min-width: 0; margin: 0 -6px; }
+#nav a { font-size: .9em; padding: 5px 11px; border-radius: 999px; color: #475467; font-weight: 500; white-space: nowrap; margin: 0; }
+#nav a:hover, body[data-wh="NVL"] #nav a:hover { background: #f0f2f5; color: var(--ink); }
+#nav a.active { background: var(--brand); color: #fff; }
+#nav .nav-group { font-size: 0; padding: 0; width: 1px; height: 18px; margin: 0 6px; background: var(--line); align-self: center; }
+#topbar { position: static; }
+#menu-btn { display: none !important; }
+@media (max-width: 900px) {
+  #sidebar { position: sticky; left: 0; padding: 8px 12px; }
+  body.nav-open #sidebar { box-shadow: none; }
+  #nav { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  #nav::-webkit-scrollbar { display: none; }
+}
+@media print { #sidebar { display: none !important; } }

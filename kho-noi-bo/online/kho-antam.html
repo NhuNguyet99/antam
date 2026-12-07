@@ -360,6 +360,40 @@ body.locked #sidebar, body.locked #topbar, body.locked #ro-banner { display: non
   .btn { max-width: 100%; white-space: normal; text-align: left; }
 }
 
+/* =================================================== THANH NGANG (giống web Đóng hàng): menu nằm trên, các mục dạng nút tròn */
+#app { flex-direction: column; }
+#sidebar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; width: auto; height: auto; overflow: visible;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 8px 20px;
+  background: var(--panel); color: var(--ink); border-bottom: 1px solid var(--line);
+}
+body[data-wh="NVL"] #sidebar { background: var(--panel); }
+#sidebar .brand { padding: 0; gap: 8px; }
+#sidebar .brand-mark { width: 30px; height: 30px; font-size: .85em; }
+#sidebar .brand-name { color: var(--ink); white-space: nowrap; }
+#sidebar .brand-sub { display: none; }
+.wh-switch { display: flex; gap: 0; margin: 0; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.wh-switch button, body[data-wh="NVL"] .wh-switch button { border: 0; border-radius: 999px; color: var(--muted); padding: 5px 12px; white-space: nowrap; }
+.wh-switch button br { display: none; }
+.wh-switch button small { display: none; }
+.wh-switch button[data-wh="NVL"] small { display: inline; margin-left: .25em; font-size: 1em; font-weight: inherit; opacity: 1; }
+.wh-switch button:hover { background: #f0f2f5; }
+.wh-switch button.on { background: var(--brand); color: #fff; }
+#nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; flex: 1 1 100%; min-width: 0; margin: 0 -6px; }
+#nav a { font-size: .9em; padding: 5px 11px; border-radius: 999px; color: #475467; font-weight: 500; white-space: nowrap; margin: 0; }
+#nav a:hover, body[data-wh="NVL"] #nav a:hover { background: #f0f2f5; color: var(--ink); }
+#nav a.active { background: var(--brand); color: #fff; }
+#nav .nav-group { font-size: 0; padding: 0; width: 1px; height: 18px; margin: 0 6px; background: var(--line); align-self: center; }
+#topbar { position: static; }
+#menu-btn { display: none !important; }
+@media (max-width: 900px) {
+  #sidebar { position: sticky; left: 0; padding: 8px 12px; }
+  body.nav-open #sidebar { box-shadow: none; }
+  #nav { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  #nav::-webkit-scrollbar { display: none; }
+}
+@media print { #sidebar { display: none !important; } }
+
 /* Web giao hàng An Tâm (điện thoại trước) – dùng chung cho trang /giao-hang và chế độ giao hàng của bản online */
 #gh-root {
   --gh-bg: #f2f4f3;
@@ -590,6 +624,28 @@ a.gh-btn { display: flex; align-items: center; justify-content: center; text-ali
   .gh-steps { font-size: 19.5px; }
   .gh-trk-st { font-size: 18px; }
 }
+
+.gh-km .gh-km-blk { border-top: 1px solid var(--gh-line, #e3e8e5); padding-top: 8px; margin-top: 8px; }
+.gh-km .gh-km-blk:first-of-type { border-top: 0; }
+.gh-km .gh-km-ph { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.gh-km .gh-km-img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
+.gh-km .gh-km-row { display: grid; grid-template-columns: 1fr minmax(110px, 160px) auto; gap: 8px; align-items: center; margin-top: 8px; }
+.gh-km .gh-km-row .gh-input { margin: 0; text-align: right; }
+.gh-km .gh-km-sum { margin: 10px 0 0; font-size: 1.05rem; }
+@media (max-width: 420px) { .gh-km .gh-km-row { grid-template-columns: 1fr auto; } .gh-km .gh-km-row > span { grid-column: 1 / -1; } }
+.gh-km .gh-km-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.gh-dir-all { display: inline-block; margin: 0 12px 8px; text-decoration: none; }
+.gh-shift .gh-shift-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.gh-shift .gh-shift-grid > div { background: var(--gh-soft, #eef6f2); border-radius: 10px; padding: 10px 12px; }
+.gh-shift .gh-shift-grid b { display: block; font-size: 1.35rem; line-height: 1.2; }
+.gh-shift .gh-shift-grid small { color: var(--gh-muted, #5d6b64); font-size: .82rem; }
+.gh-mapbox { display: grid; gap: 6px; margin: 8px 0; }
+.gh-mapbox .gh-map { width: 100%; height: 220px; border: 0; border-radius: 10px; background: #e8efe9; }
+.gh-coordbox .gh-panel-sub { font-size: .85rem; color: var(--gh-muted, #5d6b64); margin-top: 6px; }
+.gh-paste { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.gh-paste .gh-input { margin: 0; }
+.gh-ok-text { color: #0f6e5a; }
+.gh-ob { font-size: .8rem; margin-left: 6px; opacity: .9; } .gh-ob.bad { color: #ffd2c8; font-weight: 600; }
 </style>
 <div id="app">
   <aside id="sidebar">
@@ -793,6 +849,8 @@ const Backend = (() => {
     track: (d, id) => dbx().doc(`kho/TP/hanhtrinh/${d}-${id}`),
     anh: id => dbx().doc(`kho/TP/anh/${id}`),
     gps: () => dbx().doc('config/gps'),
+    gas: () => dbx().doc('config/gas'),
+    km: d => dbx().doc(`kho/TP/km/${d}`), // số km đầu / cuối ca người giao {d: {mã người giao: {start, end, startAt, endAt}}}
     logs: () => dbx().collection('log'),
     logDay: d => dbx().doc('log/' + d),
     notice: sid => dbx().doc('notice/' + sid), // thông báo cho từng tài khoản nhân viên
@@ -1631,6 +1689,125 @@ const Backend = (() => {
     }
     throw new ApiError(404, 'Không có chức năng này');
   }
+  /* ---------------------------------------------------------- Giao hàng trên Google (Apps Script, không cần claude.ai)
+     Trang Giao hàng chạy bằng Google Apps Script (thư mục kho-noi-bo/giao-gas). Trang An Tâm này (máy có kết nối Google Drive, đang mở)
+     mỗi phút: xuất tuyến, đơn, tài khoản giao hàng ra tệp antam-out-<giờ>.json trong thư mục Drive "Giao hàng An Tâm" (static/app.js gasSync);
+     đọc tệp giao-in.json (trang Google ghi: đã giao / không giao, vị trí khách, hành trình, ảnh) rồi gộp vào dữ liệu ở đây.
+     config/gas {url: link …/exec, folder, inFile, pm: {mã ảnh Drive: ref ảnh ở đây}, push: {at, n}, pull: {at, mod, n}} */
+  async function gasCfg() { try { return docData(await ref.gas().get()) || {}; } catch (e) { throw dbError(e); } }
+  const GAS_ID = /^[A-Za-z0-9_-]{10,80}$/;
+  async function gasExport() {
+    const drv = drivers(), out = { v: 1, at: nowStr(), drivers: {}, days: {}, deliveries: {}, km: {}, locations: await locationsAll(), purge: Object.keys((await gasCfg()).skip || {}).slice(-500) };
+    Object.entries(drv).forEach(([id, d]) => { if (d && d.pin) out.drivers[id] = { nick: d.nick || '', name: d.name || '', phone: d.phone || '', active: d.active !== false, pin: d.pin, salt: d.salt || '' }; });
+    const t = today(), from = vnDay(Date.now() / 1000 - 3 * 86400), to = vnDay(Date.now() / 1000 + 2 * 86400);
+    const dates = Array.from(new Set(Object.values(st.docs.TP || {}).filter(x => x && x.kind === 'routing' && x.date >= from && x.date <= to).map(x => x.date))).sort();
+    for (const d of dates) {
+      const per = {};
+      let cols = [];
+      Object.keys(out.drivers).forEach(id => { const { data, routes } = myRoutes(id, d, drv); if (data) cols = data.cols || cols; if (routes.length) per[id] = routes; });
+      if (Object.keys(per).length) { out.days[d] = { cols, per, val: await colValues(cols).catch(() => null) }; out.deliveries[d] = await deliveriesOf(d); try { out.km[d] = (docData(await ref.km(d).get()) || {}).d || {}; } catch (e) { out.km[d] = {}; } }
+    }
+    void t;
+    return out;
+  }
+  async function gasApi(method, action, body) {
+    const g = await gasCfg();
+    if (method === 'GET' && !action) return { url: g.url || '', folder: g.folder || '', inFile: g.inFile || '', push: g.push || null, pull: g.pull || null };
+    if (method === 'GET' && action === 'export') { await ensureGiaoData(); return gasExport(); }
+    if (method !== 'POST') throw new ApiError(405, 'Sai phương thức');
+    if (action === 'cfg') {
+      const url = text(body.url).replace(/[?#].*$/, ''), code = text(body.code);
+      if (url && !(/^https:\/\/script\.google\.com\/[^\s"'<>?#]+$/.test(url) && url.length < 400)) throw new ApiError(400, 'Link phải là link "Ứng dụng web" của Apps Script: https://script.google.com/macros/s/…/exec');
+      const [folder, inFile] = code.split('.');
+      if (code && !(GAS_ID.test(folder || '') && GAS_ID.test(inFile || ''))) throw new ApiError(400, 'Mã kết nối không đúng – sao chép lại dòng "Mã kết nối" trong Apps Script (chạy hàm caiDat)');
+      await mergeInto(ref.gas(), { url, folder: folder || '', inFile: inFile || '' }, { pm: {} });
+      await log('Cài đặt Giao hàng trên Google', url, '', 'TP');
+      return { ok: true };
+    }
+    if (action === 'mark') {
+      const patch = {};
+      if (body.push) patch.push = { at: nowStr(), n: Number(body.push.n) || 0 };
+      if (body.pull) patch.pull = { at: nowStr(), mod: text(body.pull.mod), n: Number(body.pull.n) || 0 };
+      if (Object.keys(patch).length) await mergeInto(ref.gas(), patch, { pm: {} });
+      return { ok: true };
+    }
+    if (action === 'photo') { // ảnh người giao chụp trên trang Google (tệp Drive) → lưu vào kho ảnh của trang này
+      const gid = text(body.gid);
+      if (!GAS_ID.test(gid)) throw new ApiError(400, 'Mã ảnh không đúng');
+      if ((g.pm || {})[gid]) return { ref: g.pm[gid] };
+      const r = await savePhoto(text(body.date) || today(), text(body.key), text(body.data));
+      await mergeInto(ref.gas(), { pm: { [gid]: r } }, { pm: {} });
+      return { ref: r };
+    }
+    if (action === 'import') { // nội dung giao-in.json của trang Google
+      const S = body.state || {}, pm = g.pm || {}, drv = drivers(), need = new Set(), skip = g.skip || {};
+      let n = 0;
+      const mapPhotos = list => { const outp = []; for (const x of list || []) { const r = text(x); if (PHOTO_REF.test(r)) outp.push(r); else if (/^g:/.test(r)) { if (pm[r.slice(2)]) outp.push(pm[r.slice(2)]); else { need.add(r.slice(2)); return null; } } } return outp; };
+      for (const [d, m] of Object.entries(S.deliveries || {})) {
+        try { validDate(d); } catch (e) { continue; }
+        const cur = await deliveriesOf(d), patch = {};
+        for (const [key, rec] of Object.entries(m || {})) {
+          if (!rec || !rec.at || !drv[rec.driver]) continue;
+          if (skip['g|' + d + '|' + key + '|' + rec.at]) continue; // mục đã xóa ở An Tâm
+          const old = cur[key];
+          if (old && text(old.at) >= text(rec.at)) continue;
+          if (!rec.status) { if (old) patch[key] = null; continue; }
+          const photos = mapPhotos(rec.photos);
+          if (!photos) continue; // chờ chép ảnh xong lần sau
+          patch[key] = { status: rec.status === 'ok' ? 'ok' : 'fail', note: text(rec.note).slice(0, 300), at: text(rec.at), driver: rec.driver, route: text(rec.route),
+            name: text(rec.name), photos: photos.slice(0, 6), gps: cleanGps(rec.gps), qua: 'google' };
+        }
+        if (Object.keys(patch).length) { await mergeInto(ref.giao(d), { d: patch }, { date: d }); n += Object.keys(patch).length; }
+      }
+      const locs = await locationsAll(), lp = {};
+      for (const [key, rec] of Object.entries(S.locations || {})) {
+        if (!rec || !rec.at || !drv[rec.driver]) continue;
+        const old = locs[key];
+        if (old && text(old.at) >= text(rec.at)) continue;
+        if (rec.clear) { if (old) lp[key] = null; continue; }
+        const gg = cleanGps(rec) || (MAPS_URL.test(text(rec.url)) ? { lat: null, lng: null, acc: null, url: text(rec.url) } : null);
+        if (gg) lp[key] = Object.assign(gg, { name: text(rec.name), driver: rec.driver, at: text(rec.at) });
+      }
+      if (Object.keys(lp).length) { await mergeInto(ref.vitri(), { v: lp }, { v: {} }); n += Object.keys(lp).length; }
+      for (const [k, rec] of Object.entries(S.tracks || {})) {
+        const d = text(rec && rec.date), id = text(rec && rec.driver);
+        if (!d || !drv[id]) continue;
+        try { validDate(d); } catch (e) { continue; }
+        const r = ref.track(d, id);
+        let old;
+        try { old = docData(await r.get()) || {}; } catch (e) { throw dbError(e); }
+        if (text(old.at) >= text(rec.at)) continue;
+        const m = new Map((old.pts || []).map(p => [p[0], p]));
+        cleanPts(rec.pts).forEach(p => m.set(p[0], p));
+        let pts = Array.from(m.values()).sort((a, b) => a[0] - b[0]);
+        while (pts.length > TRACK_MAX) pts = pts.filter((p, i) => i % 2 === 0 || i === pts.length - 1);
+        const live_ = MAPS_URL.test(text(rec.live)) ? text(rec.live) : '';
+        await write(() => r.set({ date: d, driver: id, name: (drv[id] || {}).name || (drv[id] || {}).nick || '', pts, live: live_, liveAt: live_ ? text(rec.liveAt) : '', on: !!rec.on, at: text(rec.at), gps: 'google' }));
+        n++;
+        void k;
+      }
+      for (const rec of Object.values(S.km || {})) {
+        const d = text(rec && rec.date), id = text(rec && rec.driver);
+        if (!d || !drv[id]) continue;
+        try { validDate(d); } catch (e) { continue; }
+        let old;
+        try { old = (((docData(await ref.km(d).get()) || {}).d) || {})[id] || {}; } catch (e) { throw dbError(e); }
+        const patch = {};
+        for (const k of ['start', 'end']) {
+          const v = Number(rec[k]);
+          if (rec[k] === '' || rec[k] == null || !isFinite(v) || v < 0 || v > 9999999) continue;
+          if (skip['k|' + d + '|' + id + '|' + k + '|' + rec[k + 'At']]) continue; // mục đã xóa ở An Tâm
+          const newer = !(text(old[k + 'At']) >= text(rec[k + 'At']) && old[k] !== undefined);
+          if (newer) { patch[k] = Math.round(v * 10) / 10; patch[k + 'At'] = text(rec[k + 'At']); }
+          const ph = mapPhotos(rec[k + 'Photo'] ? [rec[k + 'Photo']] : []);
+          if (ph && ph[0] && (newer || !old[k + 'Photo'])) patch[k + 'Photo'] = ph[0];
+        }
+        if (Object.keys(patch).length) { await mergeInto(ref.km(d), { d: { [id]: patch } }, { date: d, d: {} }); n++; }
+      }
+      return { ok: true, n, need: Array.from(need).slice(0, 20) };
+    }
+    throw new ApiError(404, 'Không có chức năng này');
+  }
   async function tracksOf(d) {
     if (VIEW) return [];
     const ids = Object.keys(drivers());
@@ -1654,6 +1831,56 @@ const Backend = (() => {
     if (!d || d.active === false || !sig || sig !== String(d.pin || '').slice(0, 24)) throw new ApiError(401, 'Phiên đăng nhập đã hết hạn hoặc tài khoản bị khóa – hãy đăng nhập lại');
     return [id, d];
   }
+  // Giá bán / kg 1 đơn vị của từng cột sản phẩm trong bảng phân tuyến – lấy từ web Đóng hàng (cfg/main: products[].gia / .kg,
+  // chưa nhập thì nhận diện theo bảng giá sỉ An Tâm), dòng tuyến kebab 123 (có grp) theo giá Tuyến 123 (cfg/main.t123.price).
+  // Trả {gia: [], kg: [], gia123: []} cùng thứ tự với cols.
+  const BANG_GIA = [
+    [/\bsot\b.*(sumu?rai|sumuria|samurai)/, 162000, 1], [/\bsot\b.*a?l?g[ei]rian/, 162000, 1], [/\bsot\b.*pho ?mai/, 178200, 1],
+    [/\bsot\b.*mayo/, 162000, 1], [/\bsot\b.*toi/, 162000, 1],
+    [/kebab.*than tre/, 4320, 0], [/kebab.*me ?den/, 2860, 0], [/kebab.*me ?trang/, 2860, 0], [/banh m[iy] kebab|kebab vang/, 2640, 0],
+    [/cay thit.*\b5 ?kg/, 675000, 5], [/cay thit.*\b8 ?kg/, 1080000, 8], [/cay thit.*\b12 ?kg/, 1620000, 12], [/cay thit.*\b15 ?kg/, 2025000, 15], [/cay thit.*\b18 ?kg/, 2430000, 18],
+  ];
+  const GIA_SIZE = { 22: 41250, 25: 49500, 28: 59400, 31: 66000 };
+  const KG_SIZE = { 22: 0.67, 25: 0.94, 31: 1.4 }; // kg / bịch 15 cái (size 28 chưa có)
+  const vnNorm = v => text(v).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+  function giaGoiY(name) {
+    const n = vnNorm(name);
+    for (const [re, gia, kg] of BANG_GIA) if (re.test(n)) return { gia, kg };
+    const m = /\b(22|25|28|31) ?cm\b/.exec(n);
+    return m && !/kebab|sot|thit/.test(n) ? { gia: GIA_SIZE[m[1]], kg: KG_SIZE[m[1]] || 0 } : { gia: 0, kg: 0 };
+  }
+  let giaCache = null;
+  async function colValues(cols) {
+    if (!giaCache || Date.now() - giaCache.at > 60000) {
+      let cfg = {};
+      try { cfg = docData(await dbx().doc('cfg/main').get()) || {}; } catch (e) { cfg = {}; }
+      giaCache = { at: Date.now(), products: Array.isArray(cfg.products) ? cfg.products : [], t1: Object.assign({ p22: 37500, p25: 45000, p28: 0, p31: 0, vang: 2640, den: 0, thit: 125000 }, (cfg.t123 || {}).price || {}) };
+    }
+    const key = v => vnNorm(v).replace(/[^a-z0-9]/g, '');
+    const out = { gia: [], kg: [], gia123: [] };
+    for (const c of cols || []) {
+      const p = giaCache.products.find(x => key(x.name) === key(c)) || {}, g = giaGoiY(p.name || c);
+      const gia = Number(p.gia) || g.gia, kg = Number(p.kg) || g.kg, n = vnNorm(c), t = giaCache.t1;
+      const m = /\b(22|25|28|31) ?cm\b/.exec(n);
+      const k1 = m && !/kebab/.test(n) ? 'p' + m[1] : /^vang$|kebab vang/.test(n) ? 'vang' : /^den$|me ?den/.test(n) ? 'den' : /thit/.test(n) && /kg/.test(n) && !/\d ?kg/.test(n) ? 'thit' : '';
+      out.gia.push(gia); out.kg.push(kg); out.gia123.push(k1 && Number(t[k1]) ? Number(t[k1]) : gia);
+      if (k1 === 'thit') out.kg[out.kg.length - 1] = 1; // cột "CÂY THỊT (KG)" của tuyến 123 ghi số kg
+    }
+    return out;
+  }
+  // {start} hoặc {end}: số km trên đồng hồ xe (0 – 9.999.999), kèm giờ nhập
+  function kmPatch(body) {
+    const out = {};
+    for (const k of ['start', 'end']) {
+      if (body[k] === undefined || body[k] === null || body[k] === '') continue;
+      const v = Number(body[k]);
+      if (!isFinite(v) || v < 0 || v > 9999999) return null;
+      out[k] = Math.round(v * 10) / 10; out[k + 'At'] = text(body[k + 'At']) || nowStr();
+      const ph = text(body[k + 'Photo']);
+      if (PHOTO_REF.test(ph)) out[k + 'Photo'] = ph;
+    }
+    return Object.keys(out).length ? out : null;
+  }
   async function ghApi(method, action, q, body, token) {
     if (action === 'login' && method === 'POST') {
       const nick = normNick(body.nick), pin = text(body.pin);
@@ -1670,8 +1897,11 @@ const Backend = (() => {
       const [done, locs] = routes.length ? await Promise.all([deliveriesOf(d), locationsAll()]) : [{}, {}];
       const keys = new Set(routes.flatMap(g => g.rows.map(custKey)));
       const mine = m => Object.fromEntries(Object.entries(m).filter(([k]) => keys.has(k)));
+      let km = null;
+      try { km = ((docData(await ref.km(d).get()) || {}).d || {})[id] || null; } catch (e) { km = null; }
+      const val = routes.length ? await colValues((data && data.cols) || []).catch(() => null) : null;
       return { date: d, driver: publicDriver(id, me), planned: !!data, cols: (data && data.cols) || [], routes,
-        deliveries: mine(done), locations: mine(locs) };
+        deliveries: mine(done), locations: mine(locs), km, val };
     }
     if (action === 'days' && method === 'GET') {
       const dates = Array.from(new Set(Object.values(st.docs.TP || {}).filter(x => x && x.kind === 'routing').map(x => x.date))).sort().reverse().slice(0, 45);
@@ -1724,6 +1954,19 @@ const Backend = (() => {
       await log({ ok: 'Đã giao', fail: 'Không giao được', '': 'Bỏ đánh dấu giao' }[status], `${key} ${d}`, note, 'TP');
       st.who = who;
       return { ok: true };
+    }
+    if (action === 'kmphoto' && method === 'POST') { // ảnh đồng hồ km đầu / cuối ca
+      const d = validDate(body.date), which = text(body.which) === 'end' ? 'end' : 'start';
+      return { ref: await savePhoto(d, `km-${which}-${id}`, body.data) };
+    }
+    if (action === 'km' && method === 'POST') {
+      const d = validDate(body.date), rec = kmPatch(body);
+      if (!rec) throw new ApiError(400, 'Số km không hợp lệ');
+      await mergeInto(ref.km(d), { d: { [id]: rec } }, { date: d, d: {} });
+      await asDriver(rec.end !== undefined ? 'Nhập km cuối ca' : 'Nhập km đầu ca', d, String(rec.end !== undefined ? rec.end : rec.start));
+      let km = null;
+      try { km = ((docData(await ref.km(d).get()) || {}).d || {})[id] || null; } catch (e) { km = null; }
+      return { ok: true, km };
     }
     if (action === 'track') {
       const d = validDate(method === 'GET' ? q.date || today() : body.date), r = ref.track(d, id);
@@ -2323,6 +2566,7 @@ const Backend = (() => {
       }
     }
     if (res === 'gps') { if (method !== 'GET') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gpsApi(method, arg, body || {}); }
+    if (res === 'gas') { if (method === 'POST' && arg === 'cfg') must(me, 'taixe', 'quản lý tài khoản giao hàng'); return gasApi(method, arg, body || {}); } // đồng bộ tự động: không cần đăng nhập nhân viên
     if (res === 'deliveries' && method === 'GET') return deliveriesOf(validDate(q.date));
     if (res === 'locations' && method === 'GET') return locationsAll();
     if (res === 'tracks' && method === 'GET') return tracksOf(validDate(q.date));
@@ -2700,6 +2944,8 @@ const Backend = (() => {
    Bản chạy máy chủ: trang /giao-hang gọi /api/gh/…; bản online: chạy trong trang Kho An Tâm, gọi Backend.handle. */
 const GiaoHang = (() => {
   const ONLINE = !!window.ANTAM_ONLINE;
+  // bản Google Apps Script (thư mục giao-gas): người giao vào link Google, không cần tài khoản claude.ai
+  const GAS = !!window.ANTAM_GAS && !!(window.google && google.script && google.script.run);
   const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   const FAIL_REASONS = ['Khách vắng nhà', 'Khách hẹn giao lại', 'Khách không nhận', 'Sai địa chỉ / SĐT', 'Hết hàng trên xe'];
   const st = { token: '', driver: null, date: '', data: null, days: [], filter: 'all', search: '', panel: null, busy: 0, root: null, onExit: null, timer: null };
@@ -2740,6 +2986,15 @@ const GiaoHang = (() => {
   }
 
   async function call(method, path, body) {
+    if (GAS) {
+      const r = await new Promise((resolve, reject) => google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(e => reject(new Error(/network|mạng|NetworkError/i.test(String(e && e.message || e)) ? 'Mất kết nối – kiểm tra mạng rồi bấm ↻.' : 'Lỗi trang giao hàng: ' + ((e && e.message) || e))))
+        .api(method, path, body === undefined ? null : body, st.token || ''));
+      const x = JSON.parse(r || '{}');
+      if (x.error) { const err = new Error(x.error); err.status = x.status; throw err; }
+      return x.data;
+    }
     if (ONLINE) {
       try { return await Backend.handle(method, '/gh/' + path, body, { token: st.token }); } catch (e) {
         const err = new Error(e.message || String(e)); err.status = e.status; throw err;
@@ -2806,7 +3061,7 @@ const GiaoHang = (() => {
   /* ---------------------------------------------------------- màn hình chính */
   async function showMain() {
     st.root.innerHTML = `<header class="gh-top">
-        <div class="gh-who"><span class="gh-avatar">🚚</span><div><b id="gh-name"></b><div class="gh-sub">Giao hàng An Tâm</div></div></div>
+        <div class="gh-who"><span class="gh-avatar">🚚</span><div><b id="gh-name"></b><div class="gh-sub">Giao hàng An Tâm <span id="gh-ob" class="gh-ob"></span></div></div></div>
         <div class="gh-top-actions"><button class="gh-btn sm" id="gh-reload" title="Tải lại">↻</button>
         <button class="gh-btn sm" id="gh-logout">Đăng xuất</button>${st.onExit && st.exitInHeader ? '<button class="gh-btn sm ghost" id="gh-exit">Web kho</button>' : ''}</div>
       </header>
@@ -2827,7 +3082,7 @@ const GiaoHang = (() => {
     $('#gh-today').onclick = () => setDate(isoDate());
     $('#gh-date').onchange = () => { if ($('#gh-date').value) setDate($('#gh-date').value); };
     await setDate(st.date || isoDate());
-    startTimer();
+    startTimer(); flushOutbox();
     const was = store('trk');
     if (was && was.date === isoDate() && !trk.on && !st.gpsBlocked) trkStart(true); // tải lại trang lúc đang chia sẻ: tiếp tục
   }
@@ -2846,7 +3101,7 @@ const GiaoHang = (() => {
     if (days) st.days = days;
     if (info) trk.info = info;
     if (!data) { if (!silent) $('#gh-main').innerHTML = '<p class="gh-muted">Không tải được dữ liệu. Bấm ↻ để thử lại.</p>'; return; }
-    st.data = data;
+    st.data = applyPending(data);
     if (data.driver) { st.driver = data.driver; store('driver', st.driver); $('#gh-name').textContent = st.driver.name || st.driver.nick; }
     draw();
   }
@@ -2857,7 +3112,7 @@ const GiaoHang = (() => {
       if (document.hidden || st.busy || st.panel || !st.token || !$('#gh-main')) return;
       const y = window.scrollY;
       loadDay(true).then(() => window.scrollTo(0, y));
-    }, 90000);
+    }, GAS ? 30000 : 90000);
   }
   function stopTimer() { if (st.timer) clearInterval(st.timer); st.timer = null; }
 
@@ -2902,16 +3157,242 @@ const GiaoHang = (() => {
     main.innerHTML = `<section class="gh-summary">
         <div class="gh-progress"><div style="width:${all.length ? Math.round(done * 100 / all.length) : 0}%"></div></div>
         <div class="gh-sum-line"><b>${done}/${all.length}</b> khách đã giao${fail ? ` · <span class="gh-red">${fail} không giao được</span>` : ''} · ${D.routes.length} tuyến</div>
-      </section>${trkCard()}
+      </section>${shiftCard()}${kmCard()}${trkCard()}
       <div class="gh-tabs">${tabs.map(([k, l]) => `<button class="gh-tab ${st.filter === k ? 'on' : ''}" data-f="${k}">${esc(l)}</button>`).join('')}</div>
       <input class="gh-search" id="gh-search" placeholder="Tìm khách, mã CRM, địa chỉ, SĐT…" value="${esc(st.search)}">
       <div id="gh-routes"></div>${otherDays}`;
     $$('.gh-tab').forEach(b => b.onclick = () => { st.filter = b.dataset.f; draw(); });
     let t;
     $('#gh-search').oninput = () => { clearTimeout(t); t = setTimeout(() => { st.search = $('#gh-search').value; drawRoutes(); }, 200); };
-    bindDays(); bindTrk();
+    bindDays(); bindTrk(); bindKm();
     drawRoutes();
   }
+  /* ---------------------------------------------------------- hàng đợi gửi: bấm là hiện ngay, gửi ngầm theo thứ tự;
+     mất mạng / máy chủ bận thì tự gửi lại (lưu trong điện thoại, tắt web mở lại vẫn gửi tiếp) */
+  const outbox = { list: [], busy: false, timer: null };
+  function enqueue(path, body) {
+    outbox.list.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), drv: (st.driver && st.driver.id) || '', path, body, tries: 0 });
+    store('outbox', outbox.list); drawOutbox(); flushOutbox();
+  }
+  async function flushOutbox() {
+    if (outbox.busy || !st.token || !outbox.list.length) return drawOutbox();
+    outbox.busy = true; clearTimeout(outbox.timer);
+    try {
+      while (outbox.list.length) {
+        const it = outbox.list[0];
+        if (it.drv && st.driver && st.driver.id && it.drv !== st.driver.id) { outbox.list.shift(); store('outbox', outbox.list); continue; } // của nick khác (đã đăng xuất)
+        try { await call('POST', it.path, it.body); outbox.list.shift(); store('outbox', outbox.list); drawOutbox(); }
+        catch (e) {
+          if (e.status === 401) { outbox.busy = false; logout(e.message); return; }
+          if (e.status >= 400 && e.status < 500) { // dữ liệu không hợp lệ: bỏ, báo, tải lại số liệu thật
+            outbox.list.shift(); store('outbox', outbox.list); toast('Không lưu được: ' + e.message, true); loadDay(true); continue;
+          }
+          it.tries++; store('outbox', outbox.list);
+          outbox.timer = setTimeout(flushOutbox, Math.min(60000, 4000 * it.tries)); break; // mất mạng / máy chủ bận: thử lại sau
+        }
+      }
+    } finally { outbox.busy = false; drawOutbox(); }
+  }
+  function drawOutbox() {
+    const el = $('#gh-ob'); if (!el) return;
+    const n = outbox.list.length, fail = n && outbox.list[0].tries;
+    el.textContent = !n ? '' : fail ? `⚠ ${n} thao tác chờ gửi (mất mạng?) – tự gửi lại` : `⏳ Đang gửi ${n}…`;
+    el.className = 'gh-ob' + (fail ? ' bad' : '');
+  }
+  // dữ liệu tải từ máy chủ chưa có các thao tác còn trong hàng đợi: áp lại để màn hình không "nhảy" về số cũ
+  function applyPending(data) {
+    for (const it of outbox.list) {
+      const b = it.body || {};
+      if (!data || b.date !== data.date) continue;
+      if (it.path === 'deliver') { const m = Object.assign({}, data.deliveries); if (b.status) m[b.key] = { status: b.status, note: b.note || '', at: nowStr(), photos: b.photos || [], gps: b.gps || null }; else delete m[b.key]; data.deliveries = m; }
+      if (it.path === 'location') { const m = Object.assign({}, data.locations); if (b.clear) delete m[b.key]; else m[b.key] = Object.assign({}, b); data.locations = m; }
+      if (it.path === 'km') data.km = Object.assign({}, data.km, ...['start', 'end'].filter(k => b[k] != null).map(k => ({ [k]: b[k], [k + 'Photo']: b[k + 'Photo'] || (data.km || {})[k + 'Photo'] })));
+    }
+    return data;
+  }
+  window.addEventListener('online', () => flushOutbox());
+  /* ---------------------------------------------------------- tổng kết ca của người đang đăng nhập: km, kg, doanh thu */
+  function rowVal(r) {
+    const V = st.data.val, out = { kg: 0, dt: 0 };
+    if (!V) return out;
+    const gia = r.grp ? V.gia123 : V.gia;
+    for (const [i, n] of Object.entries(r.qty || {})) { const q = Number(n) || 0; if (q <= 0) continue; out.kg += q * (Number(V.kg[i]) || 0); out.dt += q * (Number(gia[i]) || 0); }
+    return out;
+  }
+  const XANG_KM = 1100; // tiền xăng xe: đồng / km
+  function shiftCard() {
+    const D = st.data, all = D.routes.flatMap(g => g.rows), K = D.km || {};
+    let kg = 0, dt = 0, kgOk = 0, dtOk = 0, ok = 0;
+    for (const r of all) { const v = rowVal(r); kg += v.kg; dt += v.dt; if ((statusOf(r) || {}).status === 'ok') { ok++; kgOk += v.kg; dtOk += v.dt; } }
+    const km = kmHas(K.start) && kmHas(K.end) && Number(K.end) >= Number(K.start) ? Number(K.end) - Number(K.start) : null;
+    const kgT = n => fmt(Math.round(n * 10) / 10), vnd = n => fmt(Math.round(n));
+    return `<section class="gh-card gh-shift"><h3>📊 Ca của bạn${st.driver ? ' – ' + esc(st.driver.name || st.driver.nick) : ''}</h3>
+      <div class="gh-shift-grid">
+        <div><b>${km != null ? esc(fmt(km)) : '—'}</b><small>km đi${km == null ? (kmHas(K.start) ? ' (chưa nhập km cuối ca)' : ' (nhập km đầu / cuối ca bên dưới)') : ''}</small></div>
+        <div><b>${km != null ? vnd(km * XANG_KM) + 'đ' : '—'}</b><small>tiền xăng<br>(${esc(fmt(XANG_KM))}đ × km)</small></div>
+        <div><b>${ok}/${all.length}</b><small>khách đã giao</small></div>
+        <div><b>${kgT(kgOk)}</b><small>kg đã giao<br>/ ${kgT(kg)} kg theo đơn</small></div>
+        <div><b>${vnd(dtOk)}đ</b><small>doanh thu đã giao<br>/ ${vnd(dt)}đ theo đơn</small></div>
+      </div>${D.val ? '' : '<p class="gh-muted gh-small">Chưa có giá bán / trọng lượng sản phẩm – nhờ quản lý nhập ở web Đóng hàng › Định mức &amp; cài đặt.</p>'}</section>`;
+  }
+  /* ---------------------------------------------------------- số km đầu ca / cuối ca (đồng hồ xe) */
+  const kmNum = v => { const n = Number(String(v == null ? '' : v).replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : NaN; };
+  const kmHas = v => v !== '' && v != null;
+  function kmCard() {
+    const K = (st.data && st.data.km) || {};
+    const di = kmHas(K.start) && kmHas(K.end) ? Number(K.end) - Number(K.start) : null;
+    const P = st.kmPend || {};
+    const line = (k, lab) => {
+      const pend = P[k] || {}, ph = pend.ref || K[k + 'Photo'];
+      return `<div class="gh-km-blk"><div class="gh-km-row"><span>${lab}${K[k + 'At'] ? `<small class="gh-muted"> · đã lưu ${esc(String(K[k + 'At']).slice(11, 16))}</small>` : ''}</span>
+        <input class="gh-input" data-km="${k}" inputmode="numeric" placeholder="số km trên đồng hồ" value="${pend.val != null ? esc(fmt(pend.val)) : kmHas(K[k]) ? esc(fmt(K[k])) : ''}">
+        <button class="gh-btn ${kmHas(K[k]) && !pend.ref && pend.val == null ? '' : 'primary'}" data-kmsave="${k}" ${pend.busy ? 'disabled' : ''}>${kmHas(K[k]) && !pend.ref && pend.val == null ? 'Sửa' : 'Lưu'}</button></div>
+        <div class="gh-km-ph"><label class="gh-btn sm gh-file">📷 ${ph ? 'Chụp lại đồng hồ' : 'Chụp đồng hồ – tự đọc số'}<input type="file" accept="image/*" capture="environment" data-kmpick="${k}"></label>
+          ${ph ? `<img class="gh-km-img" data-kmref="${esc(ph)}" alt="Ảnh đồng hồ km ${lab}">` : ''}
+          ${pend.msg ? `<span class="gh-small ${pend.err ? 'gh-red' : 'gh-muted'}">${esc(pend.msg)}</span>` : ''}</div>
+        ${(pend.alts || []).length && pend.val != null ? `<div class="gh-km-alt"><span class="gh-small gh-muted">Không đúng? Bấm số đúng:</span>${pend.alts.map(n => `<button class="gh-btn sm" data-kmalt="${k}" data-n="${n}">${esc(fmt(n))}</button>`).join('')}</div>` : ''}</div>`;
+    };
+    return `<section class="gh-card gh-km" id="gh-km"><h3>🚗 Số km ca giao</h3>
+      <p class="gh-muted gh-small">Chụp đồng hồ xe lúc <b>bắt đầu</b> và lúc <b>kết thúc</b> ca giao – trang tự đọc số km (kiểm tra lại số rồi bấm <b>Lưu</b>), hoặc gõ tay. Kho tính km đi được trong ca.</p>
+      ${line('start', 'Km đầu ca')}${line('end', 'Km cuối ca')}
+      ${di != null ? `<p class="gh-km-sum">${di >= 0 ? `Km đi trong ca: <b>${esc(fmt(di))} km</b>` : '<span class="gh-red">⚠ Km cuối ca nhỏ hơn km đầu ca – kiểm tra lại số đã nhập</span>'}</p>` : ''}
+    </section>`;
+  }
+  function bindKm() {
+    const box = $('#gh-km');
+    if (!box) return;
+    $$('[data-kmsave]', box).forEach(b => b.onclick = async () => {
+      const k = b.dataset.kmsave, inp = $(`[data-km="${k}"]`, box), v = kmNum(inp.value);
+      if (!inp.value.trim() || isNaN(v) || v < 0 || v > 9999999) { toast('Nhập số km trên đồng hồ xe (chỉ số, ví dụ 12345)', true); inp.focus(); return; }
+      const K = (st.data && st.data.km) || {};
+      if (k === 'end' && kmHas(K.start) && v < Number(K.start) && !confirm(`Km cuối ca (${fmt(v)}) nhỏ hơn km đầu ca (${fmt(K.start)}). Vẫn lưu?`)) return;
+      const pend = (st.kmPend || {})[k] || {};
+      enqueue('km', Object.assign({ date: st.date, [k]: v }, pend.ref ? { [k + 'Photo']: pend.ref } : {}));
+      st.data.km = Object.assign({}, K, { [k]: v, [k + 'At']: nowStr() }, pend.ref ? { [k + 'Photo']: pend.ref } : {});
+      if (st.kmPend) delete st.kmPend[k];
+      toast(k === 'start' ? 'Đã lưu km đầu ca' : 'Đã lưu km cuối ca');
+      const sc = $('.gh-shift'); if (sc) sc.outerHTML = shiftCard();
+      const el = $('#gh-km'); if (el) { el.outerHTML = kmCard(); bindKm(); }
+    });
+    $$('[data-km]', box).forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $(`[data-kmsave="${i.dataset.km}"]`, box).click(); } });
+    $$('[data-km]', box).forEach(i => i.oninput = () => { const p = (st.kmPend || {})[i.dataset.km]; if (p) p.val = null; });
+    $$('[data-kmalt]', box).forEach(b => b.onclick = () => {
+      const k = b.dataset.kmalt, p = (st.kmPend || {})[k]; if (!p) return;
+      const n = Number(b.dataset.n); p.alts = [p.val].concat((p.alts || []).filter(x => x !== n)).filter(x => x != null).slice(0, 3); p.val = n;
+      p.msg = `Đã chọn ${fmt(n)} km – kiểm tra rồi bấm Lưu`; p.err = false; redrawKm();
+    });
+    $$('[data-kmpick]', box).forEach(i => i.onchange = () => { const f = i.files && i.files[0]; i.value = ''; if (f) kmPhoto(i.dataset.kmpick, f); });
+    $$('[data-kmref]', box).forEach(img => {
+      photoSrc(img.dataset.kmref).then(src => { if (src) { img.src = src; img.onclick = () => viewPhoto(src); } else img.remove(); });
+    });
+  }
+  function redrawKm() { const el = $('#gh-km'); if (el) { el.outerHTML = kmCard(); bindKm(); } }
+  // chụp đồng hồ: gửi ảnh (lưu kèm số km để kho đối chiếu) và đọc số trên ảnh ngay trên điện thoại
+  async function kmPhoto(k, file) {
+    st.kmPend = st.kmPend || {};
+    const p = st.kmPend[k] = { busy: true, msg: 'Đang đọc số trên ảnh…' };
+    redrawKm();
+    const K = (st.data && st.data.km) || {};
+    const [res, ref] = await Promise.all([
+      ocrKm(file, k === 'end' && kmHas(K.start) ? Number(K.start) : null).catch(e => { console.warn('ocr', e); return null; }),
+      compress(file, 'Đồng hồ km ' + (k === 'start' ? 'đầu ca' : 'cuối ca')).then(d => call('POST', 'kmphoto', { date: st.date, which: k, data: d })).then(r => r && r.ref).catch(e => { p.upErr = e.message; return null; }),
+    ]);
+    if (st.kmPend[k] !== p) return;
+    p.busy = false; p.ref = ref || null;
+    const num = res ? res.best : null;
+    p.alts = res ? res.alts : [];
+    if (num != null) { p.val = num; p.msg = `Đọc được ${fmt(num)} km – kiểm tra đúng số trên đồng hồ rồi bấm Lưu${ref ? '' : ' (ảnh chưa gửi được: ' + (p.upErr || 'lỗi mạng') + ')'}`; p.err = false; }
+    else { p.msg = `Chưa đọc được số – gõ số km vào ô rồi bấm Lưu${ref ? ' (ảnh đã gửi kèm)' : ''}`; p.err = true; }
+    redrawKm();
+    const inp = $(`[data-km="${k}"]`); if (inp && num == null) inp.focus({ preventScroll: true });
+  }
+  /* đọc số km trên ảnh đồng hồ: Tesseract.js (cdn.jsdelivr.net) chỉ nhận chữ số; thử ảnh thường và ảnh đảo màu (màn LCD chữ sáng nền tối),
+     chọn dãy 3–7 số hợp lý nhất (km cuối ca: lớn hơn km đầu ca, gần nhất) */
+  const TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  let tessP = null;
+  function loadTess() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = TESS; s.onload = () => res(window.Tesseract); s.onerror = () => { tessP = null; rej(new Error('Không tải được bộ đọc số')); }; document.head.appendChild(s); });
+    return tessP;
+  }
+  // ảnh → canvas xám, giãn tương phản; tùy chọn: cắt giữa ảnh, đảo màu, nhị phân (Otsu) + làm đậm nét (nối các vạch số 7 đoạn)
+  async function ocrImage(file) {
+    const url = URL.createObjectURL(file);
+    try { return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Không đọc được ảnh')); i.src = url; }); }
+    finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  }
+  function ocrPrep(img, o) {
+    let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+    if (o.crop) { sx = sw * 0.12; sy = sh * 0.25; sw *= 0.76; sh *= 0.5; }
+    const k = Math.min((o.max || 1400) / Math.max(sw, sh), o.crop ? 2 : 1);
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    const x = c.getContext('2d'); x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const W = c.width, H = c.height, d = x.getImageData(0, 0, W, H), a = d.data, g = new Uint8ClampedArray(W * H);
+    let lo = 255, hi = 0;
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) { const v = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; g[j] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const sc = 255 / Math.max(1, hi - lo);
+    for (let j = 0; j < g.length; j++) { let v = (g[j] - lo) * sc; if (o.inv) v = 255 - v; g[j] = v; }
+    if (o.bin) {
+      const hist = new Array(256).fill(0); for (let j = 0; j < g.length; j++) hist[g[j]]++;
+      let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+      let sB = 0, wB = 0, best = 0, th = 128;
+      for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = g.length - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; th = t; } }
+      for (let j = 0; j < g.length; j++) g[j] = g[j] > th ? 255 : 0;
+      // làm đậm nét tối (lọc min theo hàng rồi theo cột): các vạch rời của số điện tử liền thành nét
+      const r = Math.max(1, Math.round(Math.min(W, H) / (o.crop ? 140 : 220)));
+      const tmp = new Uint8ClampedArray(g.length);
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { let m = 255; for (let q = -r; q <= r; q++) { const z = xx + q; if (z >= 0 && z < W && g[y * W + z] < m) m = g[y * W + z]; } tmp[y * W + xx] = m; }
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { let m = 255; for (let q = -r; q <= r; q++) { const z = y + q; if (z >= 0 && z < H && tmp[z * W + xx] < m) m = tmp[z * W + xx]; } g[y * W + xx] = m; }
+      // vùng tối dính mép ảnh (khung đồng hồ, nền ngoài màn hình) → trắng, để bộ đọc chỉ thấy các chữ số
+      const st = [];
+      for (let xx = 0; xx < W; xx++) { st.push(xx, (H - 1) * W + xx); }
+      for (let y = 0; y < H; y++) { st.push(y * W, y * W + W - 1); }
+      while (st.length) { const q = st.pop(); if (g[q]) continue; g[q] = 255; const y = (q / W) | 0, xx = q - y * W; if (xx > 0) st.push(q - 1); if (xx < W - 1) st.push(q + 1); if (y > 0) st.push(q - W); if (y < H - 1) st.push(q + W); }
+    }
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) a[i] = a[i + 1] = a[i + 2] = g[j];
+    x.putImageData(d, 0, 0);
+    return c;
+  }
+  /* Đọc số km: đồng hồ cơ (số in trên trống) và đồng hồ điện tử (số 7 đoạn trên màn LCD, chữ tối nền sáng hoặc chữ sáng nền tối).
+     Nhiều lượt: ảnh gốc / đảo màu / nhị phân + làm đậm nét (cho số 7 đoạn), cả ảnh và vùng giữa ảnh; mỗi dãy số được chấm điểm
+     theo độ tin cậy của bộ đọc, độ dài (km thường 4–6 số) và khoảng hợp lý (km cuối ca ≥ km đầu ca, chênh < 2000).
+     Đồng hồ cơ có ô số lẻ (0,1 km) ở cuối: thêm phương án bỏ số cuối. Trả về {best, alts} (alts: các số khác để người giao bấm chọn). */
+  async function ocrKm(file, after) {
+    const T = await loadTess();
+    const img = await ocrImage(file);
+    const w = await T.createWorker('eng');
+    const best = {}, seen = {};
+    const add = (n, sc, pass) => {
+      if (!(n >= 100) || n > 9999999) return;
+      if (after != null) { if (n >= after && n - after < 2000) sc += 60; else if (n < after) sc -= 40; }
+      best[n] = Math.max(best[n] == null ? -1e9 : best[n], sc); seen[n] = seen[n] || new Set(); if (pass >= 0) seen[n].add(pass);
+    };
+    const total = n => best[n] + 18 * Math.max(0, seen[n].size - 1); // đọc ra ở nhiều lượt thì chắc hơn
+    try {
+      // thứ tự lượt đọc (đã thử với đồng hồ cơ và điện tử): đọc cả dòng (psm 7) ảnh nhỏ thường / đảo màu / vùng giữa;
+      // vùng giữa nhị phân + đảo màu (đồng hồ cơ chữ trắng trên ô đen); rồi các cách khác và ảnh lớn
+      const passes = [{ psm: '7' }, { psm: '7', inv: true }, { psm: '7', crop: true }, { psm: '7', crop: true, bin: true, inv: true }, { psm: '7', bin: true, inv: true },
+        { psm: '7', crop: true, bin: true }, { psm: '11' }, { psm: '6', crop: true }, { psm: '11', crop: true, bin: true, inv: true }, { psm: '7', max: 1100 }, { psm: '7', max: 1100, crop: true }];
+      for (let pi = 0; pi < passes.length; pi++) {
+        const o = Object.assign({ max: 640 }, passes[pi]);
+        await w.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: o.psm });
+        const { data } = await w.recognize(ocrPrep(img, o));
+        for (const wd of data.words || []) {
+          const t = String(wd.text || '').replace(/\D/g, '');
+          if (t.length < 3 || t.length > 8) continue;
+          const conf = Number(wd.confidence) || 0, len = t.length;
+          add(Number(t), conf + (len === 3 ? -45 : len === 4 ? 5 : len <= 6 ? 30 : len === 7 ? 10 : -10), pi);
+          if (len >= 6) add(Number(t.slice(0, -1)), conf - 10, -1); // ô số lẻ 0,1 km của đồng hồ cơ (không tính là đọc trùng)
+        }
+        if (pi >= 3 && Object.keys(best).some(n => seen[n].size >= 3 && total(n) >= (after != null ? 170 : 120))) break;
+      }
+      // km thường ≥ 4 chữ số: có số ≥ 1000 thì bỏ các số 3 chữ số (vạch tốc độ 100, 120 trên mặt đồng hồ)
+      if (Object.keys(best).some(n => n >= 1000)) Object.keys(best).forEach(n => { if (n < 1000) delete best[n]; });
+      const list = Object.keys(best).sort((p, q) => total(q) - total(p)).map(Number);
+      return list.length ? { best: list[0], alts: list.slice(1, 4) } : null;
+    } finally { w.terminate(); }
+  }
+
   function bindDays() { $$('.gh-day').forEach(b => b.onclick = () => { setDate(b.dataset.date); window.scrollTo(0, 0); }); }
   function visible(r) {
     const s = (statusOf(r) || {}).status || '';
@@ -2928,6 +3409,7 @@ const GiaoHang = (() => {
       return `<section class="gh-route">
         <div class="gh-route-head"><div><div class="gh-route-code">${esc(g.code)}</div><div class="gh-route-name">${esc(g.name || 'Tuyến ' + g.code)}</div></div>
           <div class="gh-route-count"><b>${done}/${g.rows.length}</b><small>đã giao</small></div></div>
+        ${routeDir(g) ? `<a class="gh-btn sm gh-dir-all" href="${esc(routeDir(g))}" target="_blank" rel="noopener">🧭 Chỉ đường cả tuyến (Google Maps, ${Math.min(10, g.rows.filter(r => !statusOf(r)).length)} khách chưa giao)</a>` : ''}
         <details class="gh-load"><summary>Hàng cần mang theo tuyến</summary>${qtyChips(sumQty(g.rows), 'big') || '<p class="gh-muted">Không có số lượng.</p>'}</details>
         ${rows.map(([r, i]) => stopCard(g, r, i)).join('') || '<p class="gh-muted gh-pad">Không có khách nào ở mục đang xem.</p>'}
       </section>`;
@@ -2935,6 +3417,13 @@ const GiaoHang = (() => {
     bindStops(box);
   }
   const locOf = r => (st.data.locations || {})[custKey(r)] || null;
+  // Google Maps chỉ đường lần lượt các khách chưa giao của tuyến (tối đa 10 điểm: 9 điểm dừng + điểm cuối), xuất phát từ vị trí hiện tại
+  function routeDir(g) {
+    const pts = g.rows.filter(r => !statusOf(r)).map(r => { const l = locOf(r); return l && l.lat != null ? coordText(l) : [r.addr || r.q, r.name || r.cust].filter(Boolean).join(', '); }).filter(Boolean).slice(0, 10);
+    if (!pts.length) return '';
+    const dest = pts.pop();
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dest) + (pts.length ? '&waypoints=' + encodeURIComponent(pts.join('|')) : '');
+  }
   const coordText = g => `${g.lat},${g.lng}`;
   // vị trí: tọa độ {lat, lng} hoặc link chia sẻ Google Maps {url} (maps.app.goo.gl/…)
   const gpsLink = g => (g.lat != null ? 'https://www.google.com/maps/search/?api=1&query=' + coordText(g) : g.url);
@@ -2978,11 +3467,25 @@ const GiaoHang = (() => {
   }
   // Trang trên claude.ai không được đọc định vị điện thoại: mở Google Maps tại địa chỉ khách → Chia sẻ → Sao chép đường liên kết
   // → quay lại dán (nhận cả link maps.app.goo.gl lẫn tọa độ) – web tự lưu
+  // vị trí vừa lấy (GPS điện thoại): xem trên bản đồ Google Maps trước khi lưu
+  function pickBox(key, g) {
+    const far = g.acc && g.acc > 50;
+    return `<div class="gh-mapbox">
+      ${GAS ? `<iframe class="gh-map" src="https://maps.google.com/maps?q=${esc(coordText(g))}&z=18&output=embed" loading="lazy" title="Bản đồ vị trí khách"></iframe>` : ''}
+      <div class="gh-small">📍 ${esc(coordText(g))}${accText(g)} · <a class="gh-link" href="${esc(gpsLink(g))}" target="_blank" rel="noopener">xem / chỉnh trên Google Maps</a></div>
+      ${far ? `<div class="gh-red gh-small">Sai số lớn (±${Math.round(g.acc)}m) – ra chỗ thoáng, đợi vài giây rồi bấm Lấy lại; hoặc mở Google Maps chạm đúng cửa hàng rồi sao chép link.</div>` : ''}
+      <div class="gh-actions"><button class="gh-btn ok" data-act="loc-pick-save" data-key="${esc(key)}">✓ Lưu vị trí này</button></div>
+    </div>`;
+  }
   function coordBox(p, r) {
+    const href = p.pick ? gpsLink(p.pick) : mapUrl(r || {});
     return `<div class="gh-coordbox">
-      <a class="gh-btn primary" href="${esc(mapUrl(r || {}))}" target="_blank" rel="noopener">🗺 Mở Google Maps</a>
-      <ol class="gh-steps"><li>Chạm vào đúng điểm cửa hàng của khách</li><li>Bấm <b>Chia sẻ</b> → <b>Sao chép đường liên kết</b></li><li>Quay lại đây, dán vào ô dưới – web tự lưu</li></ol>
-      <input class="gh-input" data-coords autocomplete="off" placeholder="Dán link Google Maps vào đây" value="${esc(p.coords || '')}">
+      <div class="gh-panel-sub">Hoặc chọn trên Google Maps:</div>
+      <a class="gh-btn" href="${esc(href)}" target="_blank" rel="noopener">🗺 Mở Google Maps${p.pick ? ' tại vị trí vừa lấy' : ' tìm địa chỉ khách'}</a>
+      <ol class="gh-steps"><li>Chạm giữ vào đúng cửa hàng của khách (thả ghim đỏ)</li><li>Bấm <b>Chia sẻ</b> → <b>Sao chép</b> (Sao chép đường liên kết)</li><li>Quay lại đây – web tự nhận vị trí vừa sao chép, hoặc bấm <b>📋 Dán</b></li></ol>
+      <div class="gh-paste"><input class="gh-input" data-coords autocomplete="off" placeholder="Dán link / tọa độ Google Maps" value="${esc(p.coords || '')}">
+        <button class="gh-btn" data-act="loc-paste" data-key="${esc(r ? custKey(r) : p.key)}">📋 Dán</button></div>
+      ${p.clip ? `<div class="gh-small gh-ok-text">Đã nhận vị trí vừa sao chép từ Google Maps – bấm <b>Lưu</b> bên dưới.</div>` : ''}
     </div>`;
   }
   function confirmPanel(key, p, loc) {
@@ -3005,8 +3508,9 @@ const GiaoHang = (() => {
     return `<div class="gh-panel">
       <div class="gh-panel-title">📌 Vị trí của khách</div>
       <p class="gh-muted gh-small">Làm 1 lần cho mỗi khách – lần sau bấm địa chỉ hoặc 🧭 Chỉ đường là tới đúng chỗ.</p>
-      ${st.gpsBlocked ? '' : `<button class="gh-btn" data-act="loc-gps" data-key="${esc(key)}">📍 Dùng vị trí hiện tại (đang đứng tại khách)</button>`}
-      ${p.gpsState === 'wait' ? '<div class="gh-muted">Đang lấy vị trí…</div>' : p.gpsErr ? `<div class="gh-red gh-small">${esc(p.gpsErr)}</div>` : ''}
+      ${st.gpsBlocked ? '' : `<button class="gh-btn primary big" data-act="loc-gps" data-key="${esc(key)}">📍 ${p.pick ? 'Lấy lại vị trí hiện tại' : 'Lấy vị trí hiện tại (đang đứng tại khách)'}</button>`}
+      ${p.gpsState === 'wait' ? '<div class="gh-muted">Đang lấy vị trí… (đứng yên vài giây, ra chỗ thoáng để chính xác hơn)</div>' : p.gpsErr ? `<div class="gh-red gh-small">${esc(p.gpsErr)}</div>` : ''}
+      ${p.pick ? pickBox(key, p.pick) : ''}
       ${coordBox(p, rowByKey(key))}
       <div class="gh-actions"><button class="gh-btn ok" data-act="loc-save" data-key="${esc(key)}">Lưu</button>
       ${loc ? `<button class="gh-btn" data-act="loc-clear" data-key="${esc(key)}">Xóa vị trí</button>` : ''}
@@ -3032,11 +3536,20 @@ const GiaoHang = (() => {
     $$('input[data-pick]', box).forEach(inp => inp.onchange = () => pickPhotos(inp.dataset.pick, inp.files));
     $$('input[data-add]', box).forEach(inp => inp.onchange = () => addPhotos(inp.dataset.add, inp.files));
     $$('img[data-ref]', box).forEach(img => {
-      photoSrc(img.dataset.ref).then(src => { if (src) img.src = src; else img.alt = '(không tải được ảnh)'; });
+      photoSrc(img.dataset.ref).then(src => { if (src) img.src = src; else img.alt = GAS && !/^g:/.test(img.dataset.ref) ? '(ảnh xem ở web kho)' : '(không tải được ảnh)'; });
       img.onclick = () => { if (img.src) viewPhoto(img.src); };
     });
   }
   function redraw() { const y = window.scrollY; drawRoutes(); window.scrollTo(0, y); }
+  // đang sửa vị trí khách, quay lại từ Google Maps: thử đọc link vừa sao chép (trình duyệt cho phép thì tự điền, chờ bấm Lưu)
+  document.addEventListener('visibilitychange', async () => {
+    const p = st.panel;
+    if (document.hidden || !p || p.mode !== 'loc' || !navigator.clipboard || !navigator.clipboard.readText) return;
+    let t = '';
+    try { t = (await navigator.clipboard.readText()).trim(); } catch (e) { return; }
+    if (!t || t === p.coords || t === p.clipSeen || !parseLoc(t) || st.panel !== p) return;
+    p.clipSeen = t; p.coords = t; p.clip = true; redraw();
+  });
   function rowByKey(key) { for (const g of st.data.routes) { const r = g.rows.find(x => custKey(x) === key); if (r) return r; } return null; }
 
   async function act(key, action, btn) {
@@ -3057,8 +3570,18 @@ const GiaoHang = (() => {
     if (action === 'gps' && p) { fetchGps(p); return; }
     if (action === 'loc-gps' && p) {
       p.gpsState = 'wait'; p.gpsErr = ''; redraw();
-      try { const g = await getGps(); p.gpsState = ''; await saveLocation(key, g); } catch (e) { p.gpsState = ''; p.gpsErr = e.message; if (st.panel === p) redraw(); }
+      try { p.pick = await getGps(); } catch (e) { p.gpsErr = e.message; }
+      p.gpsState = '';
+      if (st.panel === p) redraw();
       return;
+    }
+    if (action === 'loc-pick-save' && p && p.pick) { await saveLocation(key, p.pick); return; }
+    if (action === 'loc-paste' && p) {
+      let t = '';
+      try { t = await navigator.clipboard.readText(); } catch (e) { t = ''; }
+      const g = parseLoc(t);
+      if (!g) { toast('Chưa có link Google Maps trong bộ nhớ. Trong Google Maps bấm Chia sẻ → Sao chép, hoặc chạm giữ vào ô rồi chọn Dán.', true); const inp = $(`[data-stop="${CSS.escape(key)}"] [data-coords]`); if (inp) inp.focus(); return; }
+      p.coords = t.trim(); await saveLocation(key, g); return;
     }
     if (action === 'loc-save' && p) {
       const g = parseLoc(p.coords);
@@ -3066,9 +3589,8 @@ const GiaoHang = (() => {
       await saveLocation(key, g); return;
     }
     if (action === 'loc-clear' && p) {
-      if (await guard(() => call('POST', 'location', { date: st.date, key, clear: true }))) {
-        const m = Object.assign({}, st.data.locations); delete m[key]; st.data.locations = m; st.panel = null; toast('Đã xóa vị trí khách'); redraw();
-      }
+      enqueue('location', { date: st.date, key, clear: true });
+      const m = Object.assign({}, st.data.locations); delete m[key]; st.data.locations = m; st.panel = null; toast('Đã xóa vị trí khách'); redraw();
       return;
     }
     if (action === 'save' && p) {
@@ -3104,8 +3626,7 @@ const GiaoHang = (() => {
   }
   async function submit(key, rec) {
     const date = st.date;
-    const ok = await guard(() => call('POST', 'deliver', Object.assign({ date, key }, rec)));
-    if (!ok || date !== st.date) return false;
+    enqueue('deliver', Object.assign({ date, key }, rec)); // hiện ngay trên màn hình, gửi ngầm (mất mạng tự gửi lại)
     const m = Object.assign({}, st.data.deliveries);
     if (rec.status) m[key] = { status: rec.status, note: rec.note || '', at: nowStr(), photos: rec.photos || [], gps: rec.gps || null }; else delete m[key];
     st.data.deliveries = m;
@@ -3114,9 +3635,8 @@ const GiaoHang = (() => {
     return true;
   }
   async function saveLocation(key, g, quiet) {
-    const res = await guard(() => call('POST', 'location', Object.assign({ date: st.date, key }, g)));
-    if (!res) return;
-    st.data.locations = Object.assign({}, st.data.locations, { [key]: res.location || g });
+    enqueue('location', Object.assign({ date: st.date, key }, g));
+    st.data.locations = Object.assign({}, st.data.locations, { [key]: Object.assign({ at: nowStr() }, g) });
     if (st.panel && st.panel.mode === 'loc' && st.panel.key === key) st.panel = null;
     toast('Đã lưu vị trí khách' + (quiet ? '' : accText(g)));
     if (!quiet) redraw();
@@ -3244,7 +3764,17 @@ const GiaoHang = (() => {
     if (!trk.on || trk.lock || document.hidden || !('wakeLock' in navigator)) return;
     try { trk.lock = await navigator.wakeLock.request('screen'); trk.lock.addEventListener('release', () => { trk.lock = null; }); } catch (e) { trk.lock = null; }
   }
-  document.addEventListener('visibilitychange', () => { if (!trk.on) return; if (document.hidden) trkFlush(); else keepAwake(); });
+  // ẩn web (mở Google Maps, nghe gọi…): điện thoại ngừng cho web đọc GPS – gửi nốt điểm đã có; mở lại: bật lại GPS, lấy vị trí ngay
+  document.addEventListener('visibilitychange', () => {
+    if (!trk.on) return;
+    if (document.hidden) { trk.hiddenAt = Date.now(); trkFlush(); return; }
+    keepAwake();
+    const gap = trk.hiddenAt ? Date.now() - trk.hiddenAt : 0; trk.hiddenAt = 0;
+    if (trk.watch != null) navigator.geolocation.clearWatch(trk.watch);
+    trk.watch = navigator.geolocation.watchPosition(onFix, onFixErr, { enableHighAccuracy: true, maximumAge: 15000, timeout: 60000 });
+    navigator.geolocation.getCurrentPosition(pos => { trk.last = null; onFix(pos); trkFlush(); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    if (gap > 60000) { trk.gapMin = Math.round(gap / 60000); drawTrk(); }
+  });
   window.addEventListener('pagehide', () => { if (trk.on) trkFlush(); });
 
   function trkStatusText() {
@@ -3267,7 +3797,9 @@ const GiaoHang = (() => {
         <p class="gh-muted gh-small">Trang GPS riêng của bạn: bấm <b>▶ Bật GPS</b>, điện thoại hỏi quyền <b>Vị trí</b> → <b>Cho phép</b>. Để trang đó mở trong lúc đi giao
         (màn hình sáng) – kho thấy đường đi của bạn. Vẫn bấm <b>Đã giao</b> ở trang này như bình thường.</p>` : ''}
       ${trk.on ? `<button class="gh-btn danger" data-trk="stop">■ Dừng chia sẻ</button>
-        <p class="gh-muted gh-small">Giữ web này mở trên điện thoại trong lúc giao (nên để màn hình sáng) – kho thấy đường đi và vị trí của bạn.</p>`
+        <p class="gh-muted gh-small">Ẩn web để dùng <b>Google Maps</b> chỉ đường vẫn được. Lúc web bị ẩn, điện thoại không cho web đọc GPS; mở lại web là hành trình <b>tự nối tiếp</b>.
+        ${I.live ? 'Kho vẫn thấy bạn liên tục qua link Chia sẻ vị trí Google Maps đã gửi.' : 'Để kho <b>thấy bạn liên tục cả lúc ẩn web</b>: gửi link <b>Chia sẻ vị trí</b> của Google Maps (làm 1 lần mỗi ngày, bấm dòng 🔗 bên dưới).'}</p>
+        ${trk.gapMin ? `<p class="gh-small gh-muted">↻ Đã nối lại hành trình sau ${trk.gapMin} phút ẩn web.</p>` : ''}`
       : st.gpsBlocked && I.gps ? ''
       : st.gpsBlocked ? `<p class="gh-muted gh-small">Trang này chưa đọc được định vị điện thoại. Gửi <b>link Chia sẻ vị trí</b> của Google Maps để kho thấy bạn đang ở đâu;
         đường đi trong ngày ghi theo thứ tự các khách bạn bấm <b>Đã giao</b>. <button class="gh-linkbtn" data-trk="start">Thử bật GPS lại</button></p>`
@@ -3277,7 +3809,7 @@ const GiaoHang = (() => {
       <div class="gh-locline">${I.live ? `<span class="gh-badge ok">🔗 Đã gửi link vị trí trực tiếp</span>
         <a class="gh-link" href="${esc(I.live)}" target="_blank" rel="noopener">xem</a>
         <button class="gh-linkbtn" data-trk="live">Đổi link</button><button class="gh-linkbtn" data-trk="unlive">Bỏ link</button>`
-      : trk.live ? '' : '<button class="gh-linkbtn" data-trk="live">🔗 Gửi link vị trí trực tiếp Google Maps</button>'}</div>
+      : trk.live ? '' : `<button class="${trk.on ? 'gh-btn primary' : 'gh-linkbtn'}" data-trk="live">🔗 Gửi link vị trí trực tiếp Google Maps${trk.on ? ' (để kho thấy bạn cả lúc ẩn web)' : ''}</button>`}</div>
       ${trk.live ? `<div class="gh-panel"><div class="gh-panel-title">🔗 Link vị trí trực tiếp (Google Maps)</div>${steps}
         <input class="gh-input" data-live autocomplete="off" placeholder="Dán link chia sẻ vị trí (maps.app.goo.gl/…)">
         <div class="gh-actions"><button class="gh-btn ok" data-trk="live-save">Gửi cho kho</button><button class="gh-btn" data-trk="live-cancel">Hủy</button></div></div>` : ''}
@@ -3324,6 +3856,12 @@ const GiaoHang = (() => {
 
   /* ---------------------------------------------------------- ảnh giao hàng */
   async function photoSrc(ref) {
+    if (GAS) {
+      if (!/^g:/.test(ref)) return '';
+      if (!photoSrc.c) photoSrc.c = {};
+      if (!photoSrc.c[ref]) photoSrc.c[ref] = call('GET', 'photo?ref=' + encodeURIComponent(ref)).then(r => (r && r.src) || '', () => { delete photoSrc.c[ref]; return ''; });
+      return photoSrc.c[ref];
+    }
     if (ONLINE) { try { return await Backend.photoUrl(ref); } catch (e) { return ''; } }
     return '/api/gh/photo?ref=' + encodeURIComponent(ref) + '&t=' + encodeURIComponent(st.token);
   }
@@ -3393,6 +3931,7 @@ const GiaoHang = (() => {
     document.body.classList.add('gh-mode');
     document.title = 'Giao hàng An Tâm';
     st.token = store('token') || ''; st.driver = store('driver') || null;
+    outbox.list = Array.isArray(store('outbox')) ? store('outbox') : [];
     st.date = isoDate();
     if (st.token) await showMain(); else drawLogin();
   }
@@ -3458,6 +3997,117 @@ async function gpsPull(ask) {
   } catch (e) {
     return (gpsPull.last = { err: GPS_ERR[e && e.code] || ('Chưa đọc được GPS: ' + ((e && (e.code || e.message)) || e) + ' – thử lại sau.') });
   } finally { gpsPull.busy = false; }
+}
+/* ---- Giao hàng trên Google (Apps Script, thư mục giao-gas): người giao vào link Google, không cần tài khoản claude.ai.
+   Trang này (đang mở, kết nối Google Drive của người xem) mỗi phút: đọc giao-in.json (kết quả giao) → gộp vào dữ liệu;
+   xuất tuyến / đơn / tài khoản giao hàng ra antam-out-<giờ>.json trong thư mục Drive "Giao hàng An Tâm" (chỉ khi có thay đổi). */
+const GAS_HERE = GPS_HERE;
+const b64text = b64 => new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), c => c.charCodeAt(0)));
+function strHash(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; }
+async function gasSync(ask) {
+  if (!GAS_HERE || gasSync.busy) return gasSync.last;
+  gasSync.busy = true;
+  try {
+    const cfg = await api('GET', '/gas');
+    if (!cfg.folder || !cfg.inFile) return (gasSync.last = { err: 'Chưa nhập mã kết nối của trang Giao hàng trên Google.', wait: true });
+    const mcp = await claude.use('mcp');
+    if (!mcp) return (gasSync.last = { err: 'Trang này chưa dùng được Google Drive.' });
+    if (!ask) {
+      const perm = await claude.use('permissions');
+      const stt = perm ? await perm.state('mcp:' + GPS_DRIVE).catch(() => 'unavailable') : 'unavailable';
+      if (stt !== 'granted') return (gasSync.last = { err: stt === 'denied' ? GPS_ERR.not_in_manifest : 'Bấm "Đồng bộ ngay" (lần đầu claude.ai hỏi cho phép dùng Google Drive).', wait: true });
+    }
+    const tool = (name, args) => mcp.callTool(GPS_DRIVE, name, args, { cache: false }).then(r => r.payload || {});
+    let n = 0, pushed = 0;
+    // 1) kết quả giao từ trang Google
+    const meta = await tool('get_file_metadata', { fileId: cfg.inFile, excludeContentSnippets: true });
+    if (ask || gasSync.need || !meta.modifiedTime || meta.modifiedTime !== gasSync.mod) {
+      const state = JSON.parse(b64text((await tool('download_file_content', { fileId: cfg.inFile })).content) || '{}');
+      let r = await api('POST', '/gas/import', { state });
+      n += r.n || 0;
+      if ((r.need || []).length) {
+        for (const gid of r.need.slice(0, 6)) {
+          const info = (state.photos || {})[gid] || {};
+          const dl = await tool('download_file_content', { fileId: gid });
+          await api('POST', '/gas/photo', { gid, date: info.date || '', key: info.key || '', data: 'data:image/jpeg;base64,' + String(dl.content || '') });
+        }
+        r = await api('POST', '/gas/import', { state });
+        n += r.n || 0;
+      }
+      gasSync.need = (r.need || []).length > 0;
+      gasSync.mod = meta.modifiedTime;
+      if (n) await api('POST', '/gas/mark', { pull: { mod: meta.modifiedTime || '', n } });
+    }
+    // 2) tuyến, đơn, tài khoản giao hàng cho trang Google (chỉ ghi khi có thay đổi)
+    const ex = await api('GET', '/gas/export');
+    const h = strHash(JSON.stringify(Object.assign({}, ex, { at: '' })));
+    if (h !== gasSync.hash) {
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '');
+      const f = await tool('create_file', { title: 'antam-out-' + stamp + '.json', parentId: cfg.folder, textContent: JSON.stringify(ex), contentMimeType: 'application/json', disableConversionToGoogleType: true });
+      // bỏ tệp cũ do trang này tạo (trang Google luôn đọc tệp mới nhất)
+      if (gasSync.prev) tool('trash_file', { fileId: gasSync.prev }).catch(() => {});
+      gasSync.prev = f.id || ''; gasSync.hash = h; pushed = 1;
+      await api('POST', '/gas/mark', { push: { n: Object.keys(ex.days || {}).length } });
+    }
+    return (gasSync.last = { err: '', at: Date.now(), n, pushed, total: ((gasSync.last && gasSync.last.total) || 0) + n });
+  } catch (e) {
+    return (gasSync.last = { err: GPS_ERR[e && e.code] ? GPS_ERR[e.code].replace(/GPS An Tâm|GPS/g, 'Giao hàng trên Google') : ('Chưa đồng bộ được: ' + ((e && (e.message || e.code)) || e) + ' – tự thử lại sau 1 phút.') });
+  } finally { gasSync.busy = false; }
+}
+// có thay đổi (đơn mới, sửa phân tuyến…): đồng bộ sau vài giây
+function gasSoon() {
+  if (!GAS_HERE || !gasStart.on) return;
+  clearTimeout(gasSoon.t);
+  gasSoon.t = setTimeout(() => gasSync(false).then(gasStatus), 4000);
+}
+function gasStart() {
+  if (!GAS_HERE || gasStart.on) return;
+  gasStart.on = true;
+  setTimeout(() => gasSync(false).then(gasStatus), 8000);
+  setInterval(() => gasSync(false).then(gasStatus), 20000); // kết quả giao trên web Google về An Tâm trong ~20–40 giây
+}
+function gasStatus() {
+  const el = $('#gas-st'); if (!el) return;
+  const L = gasSync.last;
+  el.className = 'small ' + (L && L.err && !L.wait ? 'neg' : 'muted');
+  el.textContent = !L ? 'Chưa đồng bộ lần nào trong lúc mở trang.' : L.err ? L.err
+    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi 20 giây và ngay khi có đơn mới.`;
+}
+async function drawGas() {
+  const box = $('#g-gas'); if (!box) return;
+  const g = await guard(() => api('GET', '/gas'));
+  if (!g || !document.body.contains(box)) return;
+  const t = s => (s ? esc(s.at || '') : 'chưa có');
+  box.innerHTML = `<h3>🌐 Giao hàng trên Google – người giao không cần tài khoản claude.ai</h3>
+    <p class="small" style="margin-top:0">Người giao mở <b>link trang Giao hàng trên Google</b>, đăng nhập bằng <b>nick + mã PIN</b> như cũ (tài khoản giao hàng), xem tuyến của mình,
+    báo đã giao / không giao kèm ảnh, lưu vị trí khách và bật GPS hành trình ngay trên trang đó. Trang này (khi đang mở trên máy có kết nối Google Drive)
+    tự đồng bộ 2 chiều mỗi phút qua thư mục Drive <b>Giao hàng An Tâm</b>: gửi tuyến, đơn cho trang Google và nhận kết quả giao về.
+</p>
+    <details><summary><b>Cài đặt lần đầu (chủ tài khoản Google, ~5 phút)</b></summary><ol class="small">
+      <li>Vào <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com › Dự án mới</a>, xóa code mẫu, dán toàn bộ tệp <b>Giao-Hang-An-Tam.gs</b> (Claude gửi), bấm 💾 Lưu.</li>
+      <li>Chọn hàm <b>caiDat</b> › ▶ <b>Chạy</b> › cho phép quyền Google Drive. Ở <b>Nhật ký thực thi</b> sao chép dòng <b>Mã kết nối</b>.</li>
+      <li><b>Triển khai › Tùy chọn triển khai mới › Ứng dụng web</b>: Thực thi dưới dạng <b>Tôi</b>, Người có quyền truy cập <b>Bất kỳ ai</b> › Triển khai › sao chép URL …/exec.</li>
+      <li>Dán link và mã kết nối vào 2 ô trên › <b>Lưu</b> › <b>Đồng bộ ngay</b> (claude.ai hỏi cho dùng Google Drive › Cho phép).</li>
+      <li>Gửi link cho người giao qua Zalo. Mỗi người đăng nhập bằng nick + mã PIN ở <b>Tài khoản giao hàng</b>.</li></ol></details>
+    <div class="toolbar"><label class="field grow">Link trang Giao hàng trên Google (Ứng dụng web …/exec)<input id="gas-url" value="${esc(g.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="field grow">Mã kết nối (Apps Script › chạy hàm caiDat › dòng "Mã kết nối")<input id="gas-code" value="${esc(g.folder && g.inFile ? g.folder + '.' + g.inFile : '')}" placeholder="mãThưMục.mãTệp"></label>
+      <button class="btn" id="gas-save">Lưu</button></div>
+    ${g.url ? `<div class="toolbar" style="align-items:center"><code style="word-break:break-all">${esc(g.url)}</code><button class="btn sm" id="gas-copy">Sao chép link gửi người giao</button></div>` : ''}
+    <div class="toolbar" style="align-items:center"><button class="btn primary" id="gas-sync">↻ Đồng bộ ngay</button><span class="small" id="gas-st"></span></div>
+    <p class="hint">Lần gửi tuyến gần nhất: ${t(g.push)} · lần nhận kết quả gần nhất: ${t(g.pull)}. Chỉ đồng bộ khi có ít nhất 1 máy đang mở web Kho (tài khoản có kết nối Google Drive
+    vào được thư mục Giao hàng An Tâm). Nên để web Kho mở trên máy tính ở kho trong giờ giao hàng.</p>`;
+  gasStatus();
+  $('#gas-save', box).onclick = () => guard(async () => {
+    await api('POST', '/gas/cfg', { url: $('#gas-url', box).value.trim(), code: $('#gas-code', box).value.trim() });
+    toast('Đã lưu cài đặt Giao hàng trên Google'); drawGas();
+  });
+  const cp = $('#gas-copy', box);
+  if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(g.url); toast('Đã sao chép link – gửi cho người giao qua Zalo'); } catch (e) { toast('Hãy tự bôi đen và sao chép link'); } };
+  $('#gas-sync', box).onclick = async () => {
+    const b = $('#gas-sync', box); b.disabled = true; $('#gas-st', box).textContent = 'Đang đồng bộ…';
+    const r = await gasSync(true); b.disabled = false; gasStatus();
+    if (r && !r.err) { toast(`Đã đồng bộ${r.n ? ` – nhận ${r.n} kết quả giao` : ''}${r.pushed ? ' – đã gửi tuyến mới' : ''}`); drawGas(); }
+  };
 }
 const WH_LABEL = { TP: 'Kho thành phẩm - hàng hóa', NVL: 'Kho nguyên vật liệu' };
 const TYPE_LABEL = { N: 'Nhập', X: 'Xuất', D: 'Điều chỉnh' };
@@ -5927,12 +6577,13 @@ async function viewRoutes(main) {
 /* ============================================================ Cài đặt & dữ liệu */
 async function viewSettings(main) {
   if (GIAO_APP) return viewGiaoSettings(main);
+  setTimeout(drawGas, 0);
   setTitle('Cài đặt & dữ liệu');
   const s = S.meta.settings;
   const W = S.meta.warehouse;
   const lines = a => (a || []).join('\n');
   const cnt = S.meta.counts[S.wh] || 0;
-  main.innerHTML = `
+  main.innerHTML = (GAS_HERE && S.wh === 'TP' && can('taixe') ? '<div class="card" id="g-gas"><h3>🌐 Giao hàng trên Google</h3><p class="muted">Đang tải…</p></div>' : '') + `
     <div class="card"><h3>Nhập dữ liệu từ file Excel vào <span class="wh-badge">${esc(W.name)}</span></h3>
       <p class="small">Chọn file Excel quản lý <b>${esc(W.name)}</b> (.xlsx). Web lấy: <b>Danh mục hàng</b>, số dư ban đầu / tồn tối thiểu (sheet Nhập Xuất Tồn),
       toàn bộ <b>Sổ Nhập Xuất</b> (gom theo Số phiếu)${S.wh === 'NVL' ? ' và <b>KH Ngày</b> (kế hoạch mua hàng)' : ' và <b>Danh mục tuyến</b>'}.
@@ -6953,7 +7604,24 @@ function showMovedNotice() {
     <button class="gh-btn" id="mv-kho">Tôi là nhân viên kho – vào web kho</button></div>`;
   $('#mv-kho').onclick = () => { document.body.classList.remove('gh-mode'); const el = giaoRoot(); el.hidden = true; el.innerHTML = ''; bootKho(); };
 }
+// Trang gộp An Tâm mở ở Đóng hàng / Chấm công: chạy ẩn web Kho (khung ẩn) chỉ để nhận đơn Đóng hàng → phân tuyến
+// và đồng bộ với Giao hàng trên Google, không cần ai mở web Kho
+async function bootBg() {
+  try { await Backend.init(); await Backend.prepGiao(); } catch (e) { console.warn('đồng bộ nền', e); return; }
+  if (Backend.canWrite === false) { // tài khoản chỉ xem: không ghi được dữ liệu – không đồng bộ, không báo lỗi
+    const ro = () => { try { parent.__antamBg = { alive: Date.now(), ro: true, err: 'Máy này chỉ có quyền xem An Tâm – không đồng bộ (cần 1 máy của chủ trang mở An Tâm)', wait: true }; } catch (e) { /* bỏ qua */ } };
+    ro(); setInterval(ro, 5000); return;
+  }
+  pullDhInbox(); Backend.watchDh(pullDhInbox);
+  Backend.onRemote(() => gasSoon());
+  gasStart();
+  // báo trạng thái cho trang chứa (đèn báo / màn hình Máy trực) và cho phép bấm "Đồng bộ ngay" từ đó
+  window.__bgSync = ask => gasSync(!!ask).then(r => { gasStatus(); return r; });
+  const report = () => { try { parent.__antamBg = Object.assign({ alive: Date.now(), dh: pullDhInbox.lastAt || 0 }, gasSync.last || {}); } catch (e) { /* bỏ qua */ } };
+  report(); setInterval(report, 5000);
+}
 async function boot() {
+  if (window.ANTAM_BG) return bootBg();
   if (GIAO_APP) return bootGiaoApp();
   if (GIAO_LINKED && store('mode') === 'giao') return showMovedNotice();
   if (ONLINE && !VIEW && store('mode') === 'giao') {
@@ -7011,6 +7679,7 @@ async function bootKho() {
   checkNotices();
   pullDhInbox();
   Backend.watchDh(pullDhInbox);
+  if (!VIEW && Backend.canWrite !== false && can('taixe')) gasStart();
 }
 
 /* ============================================================ nhận đơn hàng từ web Đóng hàng An Tâm */
@@ -7076,6 +7745,8 @@ async function pullDhInbox1() {
     }
   } finally { dhBusy = false; }
   if (!got.length) return;
+  pullDhInbox.lastAt = Date.now();
+  gasSoon();
   if (GIAO_APP) {
     // trang giao hàng: chỉ báo cho màn hình đang mở cập nhật, không vẽ lại trang kho (đang ẩn ở màn hình đăng nhập / người giao)
     try {
