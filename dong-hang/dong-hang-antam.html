@@ -2919,7 +2919,7 @@ function viewStats(main) {
     const len = Math.max(1, Math.round((new Date(TK.to) - new Date(TK.from)) / 864e5) + 1);
     const pFrom = addDays(TK.from, -len), pTo = addDays(TK.from, -1);
     const [days, prev] = await Promise.all([loadRange(TK.from, TK.to), loadRange(pFrom, pTo)]);
-    drawStats(days, prev, len);
+    if ($('#t-body')) drawStats(days, prev, len); // đã chuyển sang màn khác trong lúc đang tính
   };
   const setR = (a, b) => { TK.from = a; TK.to = b; $('#t-from').value = a; $('#t-to').value = b; guard(run); };
   $('#t-from').onchange = e => { TK.from = e.target.value; guard(run); };

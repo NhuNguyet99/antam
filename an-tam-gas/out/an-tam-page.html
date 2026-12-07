@@ -4531,7 +4531,7 @@ function viewStats(main) {
     const len = Math.max(1, Math.round((new Date(TK.to) - new Date(TK.from)) / 864e5) + 1);
     const pFrom = addDays(TK.from, -len), pTo = addDays(TK.from, -1);
     const [days, prev] = await Promise.all([loadRange(TK.from, TK.to), loadRange(pFrom, pTo)]);
-    drawStats(days, prev, len);
+    if ($('#t-body')) drawStats(days, prev, len); // đã chuyển sang màn khác trong lúc đang tính
   };
   const setR = (a, b) => { TK.from = a; TK.to = b; $('#t-from').value = a; $('#t-to').value = b; guard(run); };
   $('#t-from').onchange = e => { TK.from = e.target.value; guard(run); };
@@ -7651,8 +7651,8 @@ const GiaoHang = (() => {
   const st = { token: '', driver: null, date: '', data: null, days: [], filter: 'all', search: '', panel: null, busy: 0, root: null, onExit: null, timer: null };
 
   /* ---------------------------------------------------------- tiện ích */
-  const $ = (sel, root = st.root) => root.querySelector(sel);
-  const $$ = (sel, root = st.root) => Array.from(root.querySelectorAll(sel));
+  const $ = (sel, root = st.root) => (root || document).querySelector(sel);
+  const $$ = (sel, root = st.root) => Array.from((root || document).querySelectorAll(sel));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function store(key, val) {
     try {
@@ -8635,7 +8635,7 @@ const GiaoHang = (() => {
     st.date = isoDate();
     if (st.token) await showMain(); else drawLogin();
   }
-  function onRemoteChange() { if (st.token && $('#gh-main') && !st.busy && !st.panel) loadDay(true); }
+  function onRemoteChange() { if (st.root && st.token && $('#gh-main') && !st.busy && !st.panel) loadDay(true); }
   return { start, onRemoteChange, stop: () => { stopTimer(); trkStop(); } };
 })();
 

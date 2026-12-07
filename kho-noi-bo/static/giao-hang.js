@@ -13,8 +13,8 @@ const GiaoHang = (() => {
   const st = { token: '', driver: null, date: '', data: null, days: [], filter: 'all', search: '', panel: null, busy: 0, root: null, onExit: null, timer: null };
 
   /* ---------------------------------------------------------- tiện ích */
-  const $ = (sel, root = st.root) => root.querySelector(sel);
-  const $$ = (sel, root = st.root) => Array.from(root.querySelectorAll(sel));
+  const $ = (sel, root = st.root) => (root || document).querySelector(sel);
+  const $$ = (sel, root = st.root) => Array.from((root || document).querySelectorAll(sel));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function store(key, val) {
     try {
@@ -997,6 +997,6 @@ const GiaoHang = (() => {
     st.date = isoDate();
     if (st.token) await showMain(); else drawLogin();
   }
-  function onRemoteChange() { if (st.token && $('#gh-main') && !st.busy && !st.panel) loadDay(true); }
+  function onRemoteChange() { if (st.root && st.token && $('#gh-main') && !st.busy && !st.panel) loadDay(true); }
   return { start, onRemoteChange, stop: () => { stopTimer(); trkStop(); } };
 })();
