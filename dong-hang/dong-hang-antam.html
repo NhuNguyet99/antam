@@ -156,6 +156,9 @@ tbody tr:hover td { background: var(--hover); }
 tbody tr.grp:hover td { background: var(--accent-soft); }
 /* bảng nhập đơn cuộn trong khung riêng để dòng tiêu đề nhóm / sản phẩm luôn hiện */
 .tw.otw { max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px); overflow: auto; }
+/* thanh tìm khách ghim dưới đầu trang khi cuộn; bảng đơn vừa khung còn lại */
+.srch-row { position: sticky; top: var(--top-h, 0px); z-index: 15; background: var(--bg); padding: 8px 0; margin: -8px 0; box-shadow: 0 6px 6px -6px rgba(0,0,0,.18); }
+.srch-row + div > .tw.otw, .srch-row ~ #d-table > .tw.otw, .srch-row ~ #t1-table > .tw.otw { max-height: calc(100dvh - var(--top-h, 0px) - var(--srch-h, 0px) - 14px); }
 /* dòng tóm tắt + chế độ mở to bảng */
 .t1sum td, .t1sum th { white-space: nowrap; }
 .t1sum tr.tot td { border-top: 2px solid var(--line); background: var(--warn-soft); }
@@ -591,6 +594,27 @@ const nowStr = () => { const d = new Date(); return `${iso(d)} ${z(d.getHours())
 const fmt = n => (Number(n) || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const num = v => { if (v == null || v === '') return 0; const n = parseFloat(String(v).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
 const rid = p => p + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 7);
+// chiều cao đầu trang / thanh tìm khách → biến CSS cho thanh tìm khách ghim khi cuộn
+(function () {
+  let last = '', raf = 0;
+  const set = () => {
+    const t = document.querySelector('.top'), r = document.querySelector('.srch-row'), st = document.documentElement.style;
+    const th = (t ? t.offsetHeight : 0) + 'px', sh = (r ? r.offsetHeight : 0) + 'px';
+    if (th + sh === last) return; last = th + sh;
+    st.setProperty('--top-h', th); st.setProperty('--srch-h', sh);
+  };
+  // đổi biến CSS ở khung hình sau (đổi ngay trong ResizeObserver gây lỗi "ResizeObserver loop")
+  const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; set(); }); };
+  try { const ro = new ResizeObserver(later); ro.observe(document.body); const t = document.querySelector('.top'); if (t) ro.observe(t); } catch (e) { /* trình duyệt cũ */ }
+  addEventListener('resize', later); setTimeout(set, 0);
+  // không cho trang cuộn bảng đơn lùi xuống dưới thanh tìm khách (che mất dòng tiêu đề bảng)
+  addEventListener('scroll', () => {
+    const r = document.querySelector('.srch-row'), tw = r && document.querySelector('#d-table > .tw.otw, #t1-table > .tw.otw');
+    if (!tw) return;
+    const d = r.getBoundingClientRect().bottom + 6 - tw.getBoundingClientRect().top;
+    if (d > 1) scrollBy(0, -d);
+  }, { passive: true });
+})();
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('dh_' + k)); localStorage.setItem('dh_' + k, JSON.stringify(v)); } catch (e) { return null; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function toast(msg, err) {
@@ -774,7 +798,7 @@ async function boot() {
   setSync();
   render();
 }
-window.addEventListener('error', e => { if (e && e.message) toast('Lỗi: ' + e.message, true); });
+window.addEventListener('error', e => { if (e && e.message && !/ResizeObserver loop/.test(e.message)) toast('Lỗi: ' + e.message, true); });
 window.addEventListener('unhandledrejection', e => { const r = e && e.reason; if (r) toast('Lỗi: ' + errText(r), true); });
 function watchDay(d) {
   if (S.dayUnsub) S.dayUnsub();
@@ -1885,8 +1909,10 @@ function viewDay(main) {
       ${can('donNhap') ? '' : '<p class="ro-note">👁 Chế độ xem – tài khoản của bạn không nhập / sửa đơn' + (can('tuyen') ? ' (vẫn đổi tuyến, chọn người giao được)' : '') + '.</p>'}
       <div id="d-rep-wrap" ${S.repOpen ? '' : 'hidden'}>${reportHtml(dayReport(rr, repTuyen(), t1), tot.need, repTuyen(), true, repPart())}</div>
     </div>
-    <div class="row">
+    <div class="row srch-row">
       <label class="field grow" style="min-width:200px">Tìm khách (tên, CRM, SĐT, địa chỉ) – tìm trong tất cả khách để thêm đơn<input id="f-q" value="${esc(f.q)}" placeholder="VD: K1326 hoặc Wallace"></label>
+    </div>
+    <div class="row">
       <label class="field">Khu vực<select id="f-area"><option value="">Tất cả khu vực</option>${areas().map(a => `<option ${a === f.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
       <div class="field">Xếp theo<div class="seg" id="f-by"><button data-b="tuyen" class="${(f.by || 'tuyen') === 'tuyen' ? 'on' : ''}">Tuyến</button><button data-b="area" class="${f.by === 'area' ? 'on' : ''}">Khu vực</button></div></div>
       <div class="field">Hiện<div class="seg" id="f-mode"><button data-m="co" class="${f.mode === 'co' ? 'on' : ''}">Khách có đơn</button><button data-m="all" class="${f.mode === 'all' ? 'on' : ''}">Tất cả khách</button></div></div>
@@ -3313,8 +3339,10 @@ function viewT123(main) {
         <button class="btn sm p-nhap" id="t1-import">Cập nhật từ sheet</button><button class="btn sm" id="t1-csv">Tải Excel (CSV)</button>
       </div>
     </div>
-    <div class="row">
+    <div class="row srch-row">
       <label class="field grow" style="min-width:200px">Tìm khách (tên, CRM, SĐT, ghi chú)<input id="t1f-q" value="${esc(f.q)}" placeholder="VD: K025 hoặc Tô Ký"></label>
+    </div>
+    <div class="row">
       <div class="field">Tuyến<div class="seg" id="t1f-g">${[['', 'Tất cả']].concat(T123_GROUPS).map(([g, n]) => `<button data-g="${g}" class="${f.g === g ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>
       <button class="btn" id="t1-cols" title="Chọn cột muốn hiện / ẩn trên bảng">👁 Ẩn / hiện cột${hideSet('hideT1').size ? ` (ẩn ${hideSet('hideT1').size})` : ''}</button>
     </div>
