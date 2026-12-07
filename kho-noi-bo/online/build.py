@@ -172,6 +172,7 @@ HOP_PICK = """<div id="hop-shell" hidden>
   <button type="button" data-app="quy"><i>💵</i><span class="l">Quỹ tiền mặt</span><span class="s">Quỹ</span></button>
   <div class="grp">Hệ thống</div>
   <button type="button" data-app="truc"><i>🔄</i><span class="l">Máy trực đồng bộ</span><span class="s">Máy trực</span></button>
+  <button type="button" id="hop-gas-tk" hidden><i>🔑</i><span class="l">Tài khoản đăng nhập</span><span class="s">Tài khoản</span></button>
   <button type="button" id="hop-bg" hidden><i></i><span></span></button>
 </nav>
 <main id="hop-main">
@@ -357,6 +358,9 @@ HOP_JS = r"""
   side.onmouseleave = function () { hideT = setTimeout(function () { sideOpen(false); }, 250); };
   side.addEventListener('focusin', function () { sideOpen(true); });
   side.addEventListener('keydown', function (e) { if (e.key === 'Escape') { sideOpen(false); edge.focus(); } });
+  // bản chạy trên Google Apps Script: tài khoản đăng nhập của trang
+  var gasTk = document.getElementById('hop-gas-tk');
+  try { if (window.ANTAM_GAS && parent.antamGas) { gasTk.hidden = false; gasTk.onclick = function () { sideOpen(false); parent.antamGas.accounts(); }; } } catch (e) { /* bỏ qua */ }
   Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { b.onclick = function () { open(b.dataset.app); sideOpen(false); }; });
   document.body.classList.add('hop-on'); shell.hidden = false;
   open(get() || 'home');
