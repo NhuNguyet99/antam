@@ -99,10 +99,16 @@ HOP_CSS = """
 :root { --hp-bg: #eef2f7; --hp-panel: #ffffff; --hp-ink: #1b2430; --hp-muted: #5b6676; --hp-line: #d6dde8; --hp-brand: #0b62c4; --hp-brand-soft: #e6f0fb; --hp-bar: #0b62c4; --hp-bar-ink: #ffffff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hp-bg: #10151c; --hp-panel: #18202a; --hp-ink: #e4e9f0; --hp-muted: #9aa6b5; --hp-line: #2a3442; --hp-brand: #5aa2f0; --hp-brand-soft: #1a2c42; --hp-bar: #123a66; --hp-bar-ink: #ffffff; } }
 :root[data-theme="dark"] { --hp-bg: #10151c; --hp-panel: #18202a; --hp-ink: #e4e9f0; --hp-muted: #9aa6b5; --hp-line: #2a3442; --hp-brand: #5aa2f0; --hp-brand-soft: #1a2c42; --hp-bar: #123a66; --hp-bar-ink: #ffffff; }
+body.hop-side-open #hop-side { transform: none; }
 body.hop-on { margin: 0; background: var(--hp-bg); color: var(--hp-ink); overflow: hidden; }
-#hop-shell { display: grid; grid-template-columns: 212px minmax(0, 1fr); height: 100vh; height: 100dvh; font: 14.5px/1.4 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#hop-shell { display: grid; grid-template-columns: minmax(0, 1fr); height: 100vh; height: 100dvh; font: 14.5px/1.4 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #hop-shell[hidden] { display: none; }
-#hop-side { background: var(--hp-bar); color: var(--hp-bar-ink); display: flex; flex-direction: column; overflow-y: auto; padding: 0 0 8px; padding-left: env(safe-area-inset-left, 0px); }
+/* thanh phân hệ ẩn bên trái: trỏ chuột vào mép trái (hoặc bấm nút ›) để hiện, rời chuột là ẩn */
+#hop-edge { position: fixed; left: 0; top: 0; bottom: 0; width: 7px; z-index: 79; padding: 0; border: 0; background: var(--hp-bar); opacity: .45; cursor: pointer; color: transparent; font-size: 0; }
+#hop-edge:hover, #hop-edge:focus-visible { opacity: .9; outline: none; }
+@media (hover: none) { #hop-edge { top: 50%; bottom: auto; height: 64px; width: 18px; margin-top: -32px; border-radius: 0 10px 10px 0; opacity: .8; color: #fff; font: 700 15px/1 system-ui, sans-serif; } }
+#hop-side { position: fixed; left: 0; top: 0; bottom: 0; width: 212px; z-index: 80; transform: translateX(-105%); transition: transform .16s ease-out; box-shadow: 2px 0 14px rgba(0,0,0,.28);
+  background: var(--hp-bar); color: var(--hp-bar-ink); display: flex; flex-direction: column; overflow-y: auto; padding: 0 0 8px; padding-left: env(safe-area-inset-left, 0px); }
 #hop-side .brand { display: grid; padding: 14px 14px 8px; }
 #hop-side .brand b { font-size: 19px; letter-spacing: .06em; }
 #hop-side .brand span { font-size: 12px; opacity: .8; }
@@ -132,14 +138,14 @@ body.hop-on { margin: 0; background: var(--hp-bg); color: var(--hp-ink); overflo
 #hop-pick button b { font-size: 15.5px; color: var(--hp-brand); }
 #hop-pick button span { color: var(--hp-muted); font-size: 13px; }
 @media (max-width: 760px) {
-  #hop-shell { grid-template-columns: 66px minmax(0, 1fr); }
+  #hop-side { width: 66px; }
   #hop-side .brand { padding: 10px 4px 6px; text-align: center; } #hop-side .brand b { font-size: 12px; } #hop-side .brand span, #hop-side .grp { display: none; }
   #hop-side button, #hop-side button.sub { flex-direction: column; gap: 2px; padding: 8px 2px; font-size: 10.5px; line-height: 1.15; text-align: center; border-left-width: 0; border-right: 3px solid transparent; }
   #hop-side button[aria-current="page"] { border-right-color: #fff; }
   #hop-side button .l { display: none; } #hop-side button .s { display: block; }
   #hop-side #hop-bg { margin: auto 4px 0; padding: 6px 2px; justify-content: center; } #hop-side #hop-bg span { display: none; }
 }
-@media print { body.hop-on { overflow: visible; } #hop-side { display: none; } #hop-shell { display: block; height: auto; } #hop-main { overflow: visible; } }
+@media print { body.hop-on { overflow: visible; } #hop-side, #hop-edge { display: none; } #hop-shell { display: block; height: auto; } #hop-main { overflow: visible; } }
 #hop-truc { display: grid; place-items: center; padding: 24px 16px; background: var(--hp-bg); color: var(--hp-ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #hop-truc .box { width: min(620px, 100%); display: grid; gap: 14px; }
 #hop-truc h1 { margin: 0; font-size: 26px; }
@@ -152,6 +158,7 @@ body.hop-on { margin: 0; background: var(--hp-bg); color: var(--hp-ink); overflo
 #hop-truc small { color: var(--hp-muted); }
 """
 HOP_PICK = """<div id="hop-shell" hidden>
+<button type="button" id="hop-edge" aria-label="Hiện thanh phân hệ" title="Hiện thanh phân hệ">›</button>
 <nav id="hop-side" aria-label="Phân hệ An Tâm">
   <div class="brand"><b>AN TÂM</b><span>Phần mềm quản lý</span></div>
   <button type="button" data-app="home"><i>⌂</i><span class="l">Trang chính</span><span class="s">Trang chính</span></button>
@@ -170,7 +177,7 @@ HOP_PICK = """<div id="hop-shell" hidden>
 </nav>
 <main id="hop-main">
 <div id="hop-pick" hidden><div class="wrap">
-    <p class="hint">Chọn phân hệ ở thanh bên trái (hoặc bấm ô dưới đây). Phân hệ mở ngay bên phải; chuyển qua lại không mất phần đang làm. Máy này nhớ phân hệ mở lần trước.</p>
+    <p class="hint">Trỏ chuột vào mép trái màn hình để hiện thanh phân hệ (điện thoại: bấm nút › ở mép trái), hoặc bấm ô dưới đây. Phân hệ mở ngay trên trang; chuyển qua lại không mất phần đang làm. Máy này nhớ phân hệ mở lần trước.</p>
     <section><h2>Bán hàng</h2><div class="grid">
       <button type="button" data-app="dh"><i>📦</i><b>Đóng hàng</b><span>Đơn hàng ngày, tuyến, định mức đóng hàng</span></button>
       <button type="button" data-app="kt"><i>🧾</i><b>Kế toán bán hàng</b><span>Doanh thu, công nợ, hóa đơn bán hàng</span></button>
@@ -340,7 +347,18 @@ HOP_JS = r"""
       document.body.appendChild(f);
     } catch (e) { console.warn('đồng bộ nền', e); }
   }
-  Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { b.onclick = function () { open(b.dataset.app); }; });
+  // thanh phân hệ: trỏ chuột vào mép trái → hiện; rời khỏi thanh → ẩn (máy cảm ứng: bấm nút › để hiện / ẩn)
+  var edge = document.getElementById('hop-edge'), hideT = 0;
+  function sideOpen(on) { clearTimeout(hideT); document.body.classList.toggle('hop-side-open', on); edge.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  var enterAt = 0;
+  edge.onmouseenter = function () { enterAt = Date.now(); sideOpen(true); };
+  // máy cảm ứng: chạm cũng phát mouseenter ngay trước click → không đóng lại liền
+  edge.onclick = function () { sideOpen(Date.now() - enterAt < 600 || !document.body.classList.contains('hop-side-open')); };
+  side.onmouseenter = function () { clearTimeout(hideT); };
+  side.onmouseleave = function () { hideT = setTimeout(function () { sideOpen(false); }, 250); };
+  side.addEventListener('focusin', function () { sideOpen(true); });
+  side.addEventListener('keydown', function (e) { if (e.key === 'Escape') { sideOpen(false); edge.focus(); } });
+  Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { b.onclick = function () { open(b.dataset.app); sideOpen(false); }; });
   document.body.classList.add('hop-on'); shell.hidden = false;
   open(get() || 'home');
 })();
