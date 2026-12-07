@@ -12,6 +12,7 @@
                                                      chứa sẵn số liệu – KHÔNG commit file này)
 `du-lieu.json` là file "Tải dữ liệu" ở mục Cài đặt & dữ liệu của web chính.
 """
+import shutil
 import base64
 import json
 import os
@@ -281,6 +282,8 @@ HOP_JS = r"""
   function get() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function put(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* trình duyệt chặn lưu */ } }
   function js(s) { return '<script>' + s + '<\/script>'; }
+  // giao diện phân hệ: trong <template> (trang 1 tệp) hoặc HOP_TPL (trang tách tệp)
+  function hopTpl(id) { var t = window.HOP_TPL && window.HOP_TPL[id]; return t != null ? t : document.getElementById(id).innerHTML; }
   // khung của 1 phân hệ: giao diện (template) + mã phân hệ; claude của khung = claude của trang
   function frameDoc(k) {
     var a = APPS[k];
@@ -290,7 +293,7 @@ HOP_JS = r"""
       ' e.preventDefault(); var h = a.getAttribute("href"); if (h.length > 1) location.hash = h; });' +
       (a[1] === 'hop-kho' ? 'try { localStorage.setItem("mode", JSON.stringify(' + (k === 'giao' ? '"giao"' : '""') + ')); } catch (e) {}' : '');
     return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + document.getElementById(a[1]).innerHTML +
+      '<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + hopTpl(a[1]) +
       js(pre) + js(errLog) + '<script src="__SHEETJS__"><\/script>' + js(helpers + '\n(' + a[2].toString() + ')();') + '</body></html>';
   }
   function open(k) {
@@ -377,7 +380,7 @@ HOP_JS = r"""
       var f = document.createElement('iframe'); bgFrame = f;
       f.hidden = true; f.title = 'Đồng bộ nền An Tâm'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
       f.style.cssText = 'display:none;width:0;height:0;border:0';
-      f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + document.getElementById('hop-kho').innerHTML +
+      f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + hopTpl('hop-kho') +
         '<script>window.claude = parent.hopPlain ? parent.hopPlain(parent.claude) : parent.claude; window.ANTAM_HOP = true; window.ANTAM_BG = true;<\/script>' +
         '<script>(' + hopAppKho.toString() + ')();<\/script></body></html>';
       document.body.appendChild(f);
@@ -451,7 +454,7 @@ def embed(k, rel):
     return tpl.strip(), "var claude = hopClaude(%s);\n%s%s" % (json.dumps(k), load, code)
 
 
-def build_hop():
+def build_hop(split=False):
     """Trang gộp An Tâm: web Đóng hàng + web Kho (có chế độ Giao hàng) trong 1 trang claude.ai, chung 1 kho dữ liệu."""
     markup, css, backend, app = parts()
     dh = read(ROOT, "..", "dong-hang", "dong-hang-antam.html")
@@ -466,6 +469,30 @@ def build_hop():
     if "</script" in dh_js.lower():
         raise SystemExit("đóng hàng chứa </script")
     emb = [(k, name) + embed(k, rel) for k, rel, name in EMBED]
+    if split:
+        # trang claude.ai tách nhiều tệp nhỏ (1 tệp lớn > 1 MB thì claude.ai không duyệt được → người ngoài tổ chức bị "forbidden")
+        tpl = lambda i, h: "(window.HOP_TPL = window.HOP_TPL || {})[%s] = %s;\n" % (json.dumps(i), json.dumps(h, ensure_ascii=False))
+        files = {
+            "m/dh.js": tpl("hop-dh", dh_rest.strip()) + "function hopAppDh() {\n%s\n}\n" % dh_js,
+            "m/kho-tpl.js": tpl("hop-kho", '<style id="app-style">%s</style>\n%s' % (css, markup)),
+            "m/kho.js": "function hopAppKho() {\n%s\n%s\n}\n" % (backend, app),
+            "m/cc.js": tpl("hop-cc", cc_tpl) + "function hopAppCc() {\n%s\n}\n" % cc_js,
+        }
+        for k, n, t, js in emb:
+            files["m/%s.js" % k] = tpl("hop-" + k, t) + "function hopApp_%s() {\n%s\n}\n" % (k, js)
+        files["m/hop.js"] = "window.ANTAM_HOP=true;\n%s\n%s" % (HOP_CLAUDE, HOP_JS.replace("__SHEETJS__", SHEETJS))
+        order = ["m/dh.js", "m/kho-tpl.js", "m/kho.js", "m/cc.js"] + ["m/%s.js" % k for k, n, t, js in emb] + ["m/hop.js"]
+        page = "\n".join([
+            "<title>%s</title>" % HOP_TITLE,
+            '<meta name="description" content="%s">' % HOP_DESC,
+            '<meta name="claude:viewport-fit-sides" content="cover">',
+            '<style id="hop-css">%s</style>' % HOP_CSS,
+            '<script>window.ANTAM_ERRLOG = {"web": "An Tâm"};</script>',
+            open(os.path.join(HERE, "..", "..", "shared", "err-log.html"), encoding="utf-8").read().strip(),
+            HOP_PICK,
+            '<script src="%s"></script>' % SHEETJS,
+        ] + ['<script src="%s"></script>' % f for f in order])
+        return page, files
     return "\n".join([
         "<title>%s</title>" % HOP_TITLE,
         '<meta name="description" content="%s">' % HOP_DESC,
@@ -515,6 +542,17 @@ def main():
             print("Đã tạo %s (%d KB)" % (out, len(body.encode("utf-8")) // 1024))
         return
     if len(sys.argv) >= 2 and sys.argv[1] == "--hop":
+        # bản tách tệp cho claude.ai: online/an-tam/index.html + m/*.js
+        page, files = build_hop(split=True)
+        d = os.path.join(HERE, "an-tam")
+        if os.path.isdir(d):
+            shutil.rmtree(d)
+        for name, body in [("index.html", page)] + list(files.items()):
+            fp = os.path.join(d, name)
+            os.makedirs(os.path.dirname(fp), exist_ok=True)
+            with open(fp, "w", encoding="utf-8") as f:
+                f.write(body)
+            print("  %s %d KB" % (name, len(body.encode("utf-8")) // 1024))
         page, out = build_hop(), os.path.join(HERE, "an-tam.html")
     elif len(sys.argv) >= 2 and sys.argv[1] == "--giao":
         page, out = build_main(giao=True), os.path.join(HERE, "giao-hang-antam.html")

@@ -1,0 +1,171 @@
+<title>An Tâm</title>
+<meta name="description" content="Phần mềm An Tâm: Đóng hàng · Kế toán bán hàng · Kho – Kho vận · Giao hàng · Quỹ tiền mặt – một trang, chung một kho dữ liệu">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style id="hop-css">
+:root { --hp-bg: #eef2f7; --hp-panel: #ffffff; --hp-ink: #1b2430; --hp-muted: #5b6676; --hp-line: #d6dde8; --hp-brand: #0b62c4; --hp-brand-soft: #e6f0fb; --hp-bar: #0b62c4; --hp-bar-ink: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hp-bg: #10151c; --hp-panel: #18202a; --hp-ink: #e4e9f0; --hp-muted: #9aa6b5; --hp-line: #2a3442; --hp-brand: #5aa2f0; --hp-brand-soft: #1a2c42; --hp-bar: #123a66; --hp-bar-ink: #ffffff; } }
+:root[data-theme="dark"] { --hp-bg: #10151c; --hp-panel: #18202a; --hp-ink: #e4e9f0; --hp-muted: #9aa6b5; --hp-line: #2a3442; --hp-brand: #5aa2f0; --hp-brand-soft: #1a2c42; --hp-bar: #123a66; --hp-bar-ink: #ffffff; }
+body.hop-side-open #hop-side { transform: none; }
+body.hop-on { margin: 0; background: var(--hp-bg); color: var(--hp-ink); overflow: hidden; }
+#hop-shell { display: grid; grid-template-columns: minmax(0, 1fr); height: 100vh; height: 100dvh; font: 14.5px/1.4 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#hop-shell[hidden] { display: none; }
+/* thanh phân hệ ẩn bên trái: trỏ chuột vào mép trái (hoặc bấm nút ›) để hiện, rời chuột là ẩn */
+#hop-edge { position: fixed; left: 0; top: 0; bottom: 0; width: 7px; z-index: 79; padding: 0; border: 0; background: var(--hp-bar); opacity: .45; cursor: pointer; color: transparent; font-size: 0; }
+#hop-edge:hover, #hop-edge:focus-visible { opacity: .9; outline: none; }
+@media (hover: none) { #hop-edge { display: none; } }
+/* nút mở thanh luôn hiện (app Claude chiếm mép trái khung: trỏ chuột / chạm mép không tới) */
+#hop-tab { position: fixed; left: 0; top: 50%; margin-top: -30px; width: 24px; height: 60px; z-index: 79; padding: 0; border: 0; border-radius: 0 10px 10px 0;
+  background: var(--hp-bar); color: #fff; font: 700 16px/1 system-ui, sans-serif; opacity: .88; cursor: pointer; box-shadow: 1px 0 6px rgba(0,0,0,.25); }
+#hop-tab:hover, #hop-tab:focus-visible { opacity: 1; width: 28px; outline: none; }
+#hop-back { position: fixed; inset: 0; z-index: 79; display: none; background: transparent; }
+body.hop-side-open #hop-back { display: block; }
+#hop-side { position: fixed; left: 0; top: 0; bottom: 0; width: 212px; z-index: 80; transform: translateX(-105%); transition: transform .16s ease-out; box-shadow: 2px 0 14px rgba(0,0,0,.28);
+  background: var(--hp-bar); color: var(--hp-bar-ink); display: flex; flex-direction: column; overflow-y: auto; padding: 0 0 8px; padding-left: env(safe-area-inset-left, 0px); }
+#hop-side .brand { display: grid; padding: 14px 14px 8px; }
+#hop-side .brand b { font-size: 19px; letter-spacing: .06em; }
+#hop-side .brand span { font-size: 12px; opacity: .8; }
+#hop-side .grp { padding: 12px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .72; }
+#hop-side button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-left: 3px solid transparent; background: none; color: inherit; font: inherit; text-align: left; padding: 9px 12px; cursor: pointer; }
+#hop-side button i { font-style: normal; font-size: 18px; width: 24px; text-align: center; flex: none; }
+#hop-side button.sub { padding-left: 26px; font-size: 13.5px; }
+#hop-side button .s { display: none; }
+#hop-side button:hover { background: rgba(255,255,255,.1); }
+#hop-side button[aria-current="page"] { background: rgba(255,255,255,.2); border-left-color: #fff; font-weight: 600; }
+#hop-side button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+#hop-side #hop-bg { margin: auto 8px 0; width: auto; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 7px 9px; font-size: 12px; gap: 7px; align-items: flex-start; }
+#hop-bg i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; background: #9aa9a1; flex: none; font-size: 0; }
+#hop-bg.ok i { background: #3ddc84; } #hop-bg.ro { opacity: .6; } #hop-bg.bad i { background: #ff6b5e; } #hop-bg.wait i { background: #f5c044; }
+#hop-main { position: relative; min-width: 0; overflow: hidden; background: var(--hp-bg); }
+#hop-main > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; overflow-y: auto; box-sizing: border-box; }
+#hop-main > [hidden], #hop-side [hidden] { display: none !important; }
+#hop-pick .wrap { max-width: 1080px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+#hop-pick .hint { margin: 0; color: var(--hp-muted); font-size: 14px; }
+#hop-pick section { background: var(--hp-panel); border: 1px solid var(--hp-line); border-radius: 6px; overflow: hidden; }
+#hop-pick h2 { margin: 0; padding: 9px 14px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--hp-brand); border-bottom: 1px solid var(--hp-line); }
+#hop-pick .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+#hop-pick button { display: grid; grid-template-columns: 44px 1fr; gap: 2px 12px; align-items: center; text-align: left; font: inherit; color: inherit;
+  background: var(--hp-panel); border: 0; box-shadow: 1px 0 var(--hp-line), 0 1px var(--hp-line); padding: 14px; cursor: pointer; min-width: 0; }
+#hop-pick button:hover, #hop-pick button:focus-visible { background: var(--hp-brand-soft); outline: 2px solid var(--hp-brand); outline-offset: -2px; }
+#hop-pick button i { grid-row: span 2; font-style: normal; font-size: 22px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; background: var(--hp-brand-soft); }
+#hop-pick button b { font-size: 15.5px; color: var(--hp-brand); }
+#hop-pick button span { color: var(--hp-muted); font-size: 13px; }
+@media (max-width: 760px) {
+  #hop-side { width: 66px; }
+  #hop-side .brand { padding: 10px 4px 6px; text-align: center; } #hop-side .brand b { font-size: 12px; } #hop-side .brand span, #hop-side .grp { display: none; }
+  #hop-side button, #hop-side button.sub { flex-direction: column; gap: 2px; padding: 8px 2px; font-size: 10.5px; line-height: 1.15; text-align: center; border-left-width: 0; border-right: 3px solid transparent; }
+  #hop-side button[aria-current="page"] { border-right-color: #fff; }
+  #hop-side button .l { display: none; } #hop-side button .s { display: block; }
+  #hop-side #hop-bg { margin: auto 4px 0; padding: 6px 2px; justify-content: center; } #hop-side #hop-bg span { display: none; }
+}
+@media print { body.hop-on { overflow: visible; } #hop-side, #hop-edge, #hop-tab, #hop-back { display: none; } #hop-shell { display: block; height: auto; } #hop-main { overflow: visible; } }
+#hop-truc { display: grid; place-items: center; padding: 24px 16px; background: var(--hp-bg); color: var(--hp-ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#hop-truc .box { width: min(620px, 100%); display: grid; gap: 14px; }
+#hop-truc h1 { margin: 0; font-size: 26px; }
+#hop-truc .big { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+#hop-truc .big i { width: 18px; height: 18px; border-radius: 50%; background: #9aa9a1; }
+#hop-truc.ok .big i { background: #12a150; } #hop-truc.bad .big i { background: #d92d20; } #hop-truc.wait .big i { background: #f5a524; }
+#hop-truc .card { background: var(--hp-panel); border: 1px solid var(--hp-line); border-radius: 14px; padding: 14px 16px; }
+#hop-truc ul { margin: 6px 0 0; padding-left: 20px; color: var(--hp-muted); font-size: 15px; }
+#hop-truc button { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--hp-brand); background: var(--hp-brand); color: #fff; cursor: pointer; justify-self: start; }
+#hop-truc small { color: var(--hp-muted); }
+</style>
+<script>window.ANTAM_ERRLOG = {"web": "An Tâm"};</script>
+<script id="antam-errlog">
+/* Ghi lỗi trang vào kho dữ liệu của web: errlog/<ngày> {e: {mã: {at, web, bo_phan, who, msg, src, view}}}.
+   Agent "Báo cáo lỗi An Tâm" đọc 2 lần mỗi ngày. Chỉ ghi lỗi chưa bắt được, promise bị từ chối và lỗi kho dữ liệu; tối đa 15 lỗi mỗi lần mở trang. */
+(function () {
+  'use strict';
+  const WEB = (window.ANTAM_ERRLOG || {}).web || document.title;
+  const seen = new Set(); let n = 0, dbp = null;
+  const p2 = x => String(x).padStart(2, '0');
+  const stamp = () => { const d = new Date(); return { day: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, at: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` }; };
+  const DB_CODES = ['unavailable', 'resource_exhausted', 'quota_exceeded', 'revoked', 'capability_disabled', 'transform_error'];
+  function who() {
+    try {
+      const n1 = window.ANTAM_NICK && window.ANTAM_NICK.name; if (n1) return n1;
+      const keys = ['dh_me', 'kho.user', 'user']; for (const k of keys) { const v = localStorage.getItem(k); if (v) return String(JSON.parse(v) || '').slice(0, 60); }
+    } catch (e) { /* bỏ qua */ }
+    return '';
+  }
+  async function log(msg, src) {
+    msg = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!msg || seen.has(msg) || n >= 15) return;
+    seen.add(msg); n++;
+    try {
+      dbp = dbp || (window.claude && window.claude.use ? window.claude.use('db') : Promise.resolve(null));
+      const db = await dbp; if (!db) return;
+      const { day, at } = stamp(), id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      let bo = ''; try { bo = localStorage.getItem('antam.app') || ''; } catch (e) { /* bỏ qua */ }
+      const rec = { at, web: WEB, bo_phan: bo, who: who(), msg, src: String(src || '').trim().slice(0, 160), view: String(location.hash || '').slice(0, 60) };
+      const ref = db.doc('errlog/' + day);
+      try { await ref.update({ e: { [id]: rec } }); }
+      catch (e) { if (e && e.code === 'invalid_argument') { const s = await ref.get(); if (s.exists) await ref.update({ e: { [id]: rec } }); else await ref.set({ day, e: { [id]: rec } }); } }
+    } catch (e) { /* không ghi được lỗi thì thôi, không làm phiền người dùng */ }
+  }
+  const isDbErr = e => e && typeof e === 'object' && DB_CODES.includes(e.code);
+  window.addEventListener('error', ev => {
+    if (!ev || !ev.message || /^Script error\.?$/.test(ev.message) || /ResizeObserver loop/.test(ev.message)) return;
+    log(ev.message, (ev.filename ? ev.filename.split('/').pop() : '') + (ev.lineno ? ':' + ev.lineno + ':' + (ev.colno || 0) : ''));
+  });
+  window.addEventListener('unhandledrejection', ev => {
+    const r = ev && ev.reason; if (!r) return;
+    if (r && r.code === 'declined') return; // người dùng bấm Không khi tải file
+    log((r.code ? '[' + r.code + '] ' : '') + (r.message || String(r)), r.stack ? String(r.stack).split('\n')[1] || '' : '');
+  });
+  const ce = console.error.bind(console);
+  console.error = function () {
+    ce.apply(console, arguments);
+    const a = Array.from(arguments), e = a.find(x => x instanceof Error || isDbErr(x));
+    if (e && (isDbErr(e) || e instanceof TypeError || e instanceof ReferenceError || e instanceof SyntaxError)) log((e.code ? '[' + e.code + '] ' : '') + (e.message || String(e)), e.stack ? String(e.stack).split('\n')[1] || '' : 'console.error');
+  };
+  window.antamLogError = log; // web gọi thêm khi muốn ghi một lỗi đã bắt
+})();
+</script>
+<div id="hop-shell" hidden>
+<button type="button" id="hop-edge" aria-label="Hiện thanh phân hệ" title="Hiện thanh phân hệ">›</button>
+<button type="button" id="hop-tab" aria-label="Mở thanh phân hệ" title="Mở thanh phân hệ">☰</button>
+<div id="hop-back"></div>
+<nav id="hop-side" aria-label="Phân hệ An Tâm">
+  <div class="brand"><b>AN TÂM</b><span>Phần mềm quản lý</span></div>
+  <button type="button" data-app="home"><i>⌂</i><span class="l">Trang chính</span><span class="s">Trang chính</span></button>
+  <div class="grp">Bán hàng</div>
+  <button type="button" data-app="dh"><i>📦</i><span class="l">Đóng hàng</span><span class="s">Đóng hàng</span></button>
+  <button type="button" data-app="kt"><i>🧾</i><span class="l">Kế toán bán hàng</span><span class="s">Kế toán</span></button>
+  <div class="grp">Kho – Giao vận</div>
+  <button type="button" data-app="kho"><i>🏭</i><span class="l">Kho – Kho vận</span><span class="s">Kho</span></button>
+  <button type="button" data-app="giao"><i>🚚</i><span class="l">Giao hàng</span><span class="s">Giao hàng</span></button>
+  <div class="grp">Tài chính</div>
+  <button type="button" data-app="quy"><i>💵</i><span class="l">Quỹ tiền mặt</span><span class="s">Quỹ</span></button>
+  <div class="grp">Hệ thống</div>
+  <button type="button" data-app="truc"><i>🔄</i><span class="l">Máy trực đồng bộ</span><span class="s">Máy trực</span></button>
+  <button type="button" id="hop-gas-tk" hidden><i>🔑</i><span class="l">Tài khoản đăng nhập</span><span class="s">Tài khoản</span></button>
+  <button type="button" id="hop-bg" hidden><i></i><span></span></button>
+</nav>
+<main id="hop-main">
+<div id="hop-pick" hidden><div class="wrap">
+    <p class="hint">Bấm nút ☰ ở mép trái (hoặc trỏ chuột vào mép trái màn hình) để hiện thanh phân hệ, hoặc bấm ô dưới đây. Phân hệ mở ngay trên trang; chuyển qua lại không mất phần đang làm. Máy này nhớ phân hệ mở lần trước.</p>
+    <section><h2>Bán hàng</h2><div class="grid">
+      <button type="button" data-app="dh"><i>📦</i><b>Đóng hàng</b><span>Đơn hàng ngày, tuyến, định mức đóng hàng</span></button>
+      <button type="button" data-app="kt"><i>🧾</i><b>Kế toán bán hàng</b><span>Doanh thu, công nợ, hóa đơn bán hàng</span></button>
+    </div></section>
+    <section><h2>Kho – Giao vận</h2><div class="grid">
+      <button type="button" data-app="kho"><i>🏭</i><b>Kho – Kho vận</b><span>Phiếu nhập – xuất, tồn kho, phân tuyến; Kho vận: tổng hợp tuyến, kết quả giao</span></button>
+      <button type="button" data-app="giao"><i>🚚</i><b>Giao hàng</b><span>Người giao: tuyến của mình, báo đã giao kèm ảnh</span></button>
+    </div></section>
+    <section><h2>Tài chính</h2><div class="grid">
+      <button type="button" data-app="quy"><i>💵</i><b>Quỹ tiền mặt</b><span>Phiếu thu – chi, sổ quỹ, kiểm quỹ</span></button>
+    </div></section>
+    <section><h2>Hệ thống</h2><div class="grid">
+      <button type="button" data-app="truc"><i>🔄</i><b>Máy trực đồng bộ</b><span>1 máy luôn mở: tự chuyển đơn Đóng hàng → Kho → Giao hàng Google</span></button>
+    </div></section>
+  </div></div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="m/dh.js"></script>
+<script src="m/kho-tpl.js"></script>
+<script src="m/kho.js"></script>
+<script src="m/cc.js"></script>
+<script src="m/kt.js"></script>
+<script src="m/quy.js"></script>
+<script src="m/hop.js"></script>

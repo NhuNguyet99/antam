@@ -15764,6 +15764,8 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
   function get() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function put(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* trình duyệt chặn lưu */ } }
   function js(s) { return '<script>' + s + '<\/script>'; }
+  // giao diện phân hệ: trong <template> (trang 1 tệp) hoặc HOP_TPL (trang tách tệp)
+  function hopTpl(id) { var t = window.HOP_TPL && window.HOP_TPL[id]; return t != null ? t : document.getElementById(id).innerHTML; }
   // khung của 1 phân hệ: giao diện (template) + mã phân hệ; claude của khung = claude của trang
   function frameDoc(k) {
     var a = APPS[k];
@@ -15773,7 +15775,7 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
       ' e.preventDefault(); var h = a.getAttribute("href"); if (h.length > 1) location.hash = h; });' +
       (a[1] === 'hop-kho' ? 'try { localStorage.setItem("mode", JSON.stringify(' + (k === 'giao' ? '"giao"' : '""') + ')); } catch (e) {}' : '');
     return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + document.getElementById(a[1]).innerHTML +
+      '<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + hopTpl(a[1]) +
       js(pre) + js(errLog) + '<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>' + js(helpers + '\n(' + a[2].toString() + ')();') + '</body></html>';
   }
   function open(k) {
@@ -15860,7 +15862,7 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
       var f = document.createElement('iframe'); bgFrame = f;
       f.hidden = true; f.title = 'Đồng bộ nền An Tâm'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
       f.style.cssText = 'display:none;width:0;height:0;border:0';
-      f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + document.getElementById('hop-kho').innerHTML +
+      f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + hopTpl('hop-kho') +
         '<script>window.claude = parent.hopPlain ? parent.hopPlain(parent.claude) : parent.claude; window.ANTAM_HOP = true; window.ANTAM_BG = true;<\/script>' +
         '<script>(' + hopAppKho.toString() + ')();<\/script></body></html>';
       document.body.appendChild(f);
