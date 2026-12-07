@@ -2489,7 +2489,7 @@ const hasOrder = o => !!o && statusOf(o) === 'HOẠT ĐỘNG';
 // Phân tuyến giao hàng rồi tự chuyển tiếp sang Giao hàng An Tâm.
 // Trang gộp An Tâm (Đóng hàng + Kho + Giao hàng chung 1 kho dữ liệu): Kho / Giao hàng nhận ngay, đọc thẳng kết quả giao
 const HOP = !!window.ANTAM_HOP;
-const KHO_DELAY = HOP ? 20000 : 30000;
+const KHO_DELAY = HOP ? 2500 : 30000;
 const khoTimers = {};
 const khoId = (kind, d) => (kind === 't123' ? d + '-t123' : d);
 function khoOutLater(kind, d) {
@@ -8758,20 +8758,20 @@ async function gasSync(ask) {
 function gasSoon() {
   if (!GAS_HERE || !gasStart.on) return;
   clearTimeout(gasSoon.t);
-  gasSoon.t = setTimeout(() => gasSync(false).then(gasStatus), 4000);
+  gasSoon.t = setTimeout(() => gasSync(false).then(gasStatus), 800);
 }
 function gasStart() {
   if (!GAS_HERE || gasStart.on) return;
   gasStart.on = true;
-  setTimeout(() => gasSync(false).then(gasStatus), 8000);
-  setInterval(() => gasSync(false).then(gasStatus), 20000); // kết quả giao trên web Google về An Tâm trong ~20–40 giây
+  gasSync(false).then(gasStatus);
+  setInterval(() => gasSync(false).then(gasStatus), 8000); // kết quả giao trên web Google về An Tâm trong ~8–16 giây
 }
 function gasStatus() {
   const el = $('#gas-st'); if (!el) return;
   const L = gasSync.last;
   el.className = 'small ' + (L && L.err && !L.wait ? 'neg' : 'muted');
   el.textContent = !L ? 'Chưa đồng bộ lần nào trong lúc mở trang.' : L.err ? L.err
-    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi 20 giây và ngay khi có đơn mới.`;
+    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ liên tục (8 giây một lần) và ngay khi có thay đổi.`;
 }
 async function drawGas() {
   const box = $('#g-gas'); if (!box) return;
@@ -15787,9 +15787,9 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
       var f = document.createElement('iframe');
       f.title = APPS[k][0]; f.setAttribute('allow', 'clipboard-read; clipboard-write; camera; microphone; geolocation; fullscreen; screen-wake-lock');
       f.srcdoc = frameDoc(k); main.appendChild(f); frames[k] = f;
-      // Đóng hàng / Chấm công: đồng bộ nền (web Kho chạy ẩn) để đơn Đóng hàng tự sang Kho → Giao hàng
-      if (k === 'dh' || k === 'cc') setTimeout(startBg, 6000);
     }
+    // đồng bộ nền (web Kho chạy ẩn) chạy liên tục ngay từ lúc mở trang: đơn Đóng hàng tự sang Kho → Giao hàng, kết quả giao về
+    if (k !== 'giao') startBg();
     document.title = k === 'home' ? 'An Tâm' : k === 'truc' ? 'Máy trực đồng bộ An Tâm' : APPS[k][0] + ' – An Tâm';
     var on = k;
     Array.prototype.forEach.call(side.querySelectorAll('[data-app]'), function (b) { if (b.dataset.app === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -15837,7 +15837,7 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
       var d = document.createElement('div'); d.id = 'hop-truc'; d.className = 'wait';
       d.innerHTML = '<div class="box"><h1>🔄 Máy trực đồng bộ An Tâm</h1>' +
         '<div class="card"><div class="big"><i></i><span class="st">Đang khởi động…</span></div><small class="info"></small></div>' +
-        '<div class="card"><b>Máy này đang tự làm (mỗi 20 giây):</b><ul><li>Nhận đơn web Đóng hàng → lập Phân tuyến kho</li>' +
+        '<div class="card"><b>Máy này đang tự làm (liên tục, vài giây một lần):</b><ul><li>Nhận đơn web Đóng hàng → lập Phân tuyến kho</li>' +
         '<li>Gửi tuyến, đơn, tài khoản giao hàng sang web Giao hàng trên Google</li><li>Nhận kết quả giao, ảnh, vị trí, hành trình về An Tâm</li></ul></div>' +
         '<div class="card"><b>Để chạy liên tục:</b><ul><li>Giữ tab này mở, không tắt máy; tắt chế độ ngủ của máy (Cài đặt › Nguồn › Không bao giờ ngủ)</li>' +
         '<li>Tài khoản claude.ai trên máy này phải có kết nối Google Drive (tài khoản Google giữ thư mục "Giao hàng An Tâm")</li>' +

@@ -877,7 +877,7 @@ const hasOrder = o => !!o && statusOf(o) === 'HOẠT ĐỘNG';
 // Phân tuyến giao hàng rồi tự chuyển tiếp sang Giao hàng An Tâm.
 // Trang gộp An Tâm (Đóng hàng + Kho + Giao hàng chung 1 kho dữ liệu): Kho / Giao hàng nhận ngay, đọc thẳng kết quả giao
 const HOP = !!window.ANTAM_HOP;
-const KHO_DELAY = HOP ? 20000 : 30000;
+const KHO_DELAY = HOP ? 2500 : 30000;
 const khoTimers = {};
 const khoId = (kind, d) => (kind === 't123' ? d + '-t123' : d);
 function khoOutLater(kind, d) {

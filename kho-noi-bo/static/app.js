@@ -117,20 +117,20 @@ async function gasSync(ask) {
 function gasSoon() {
   if (!GAS_HERE || !gasStart.on) return;
   clearTimeout(gasSoon.t);
-  gasSoon.t = setTimeout(() => gasSync(false).then(gasStatus), 4000);
+  gasSoon.t = setTimeout(() => gasSync(false).then(gasStatus), 800);
 }
 function gasStart() {
   if (!GAS_HERE || gasStart.on) return;
   gasStart.on = true;
-  setTimeout(() => gasSync(false).then(gasStatus), 8000);
-  setInterval(() => gasSync(false).then(gasStatus), 20000); // kết quả giao trên web Google về An Tâm trong ~20–40 giây
+  gasSync(false).then(gasStatus);
+  setInterval(() => gasSync(false).then(gasStatus), 8000); // kết quả giao trên web Google về An Tâm trong ~8–16 giây
 }
 function gasStatus() {
   const el = $('#gas-st'); if (!el) return;
   const L = gasSync.last;
   el.className = 'small ' + (L && L.err && !L.wait ? 'neg' : 'muted');
   el.textContent = !L ? 'Chưa đồng bộ lần nào trong lúc mở trang.' : L.err ? L.err
-    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ mỗi 20 giây và ngay khi có đơn mới.`;
+    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ liên tục (8 giây một lần) và ngay khi có thay đổi.`;
 }
 async function drawGas() {
   const box = $('#g-gas'); if (!box) return;

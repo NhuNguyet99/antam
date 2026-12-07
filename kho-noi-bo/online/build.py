@@ -304,9 +304,9 @@ HOP_JS = r"""
       var f = document.createElement('iframe');
       f.title = APPS[k][0]; f.setAttribute('allow', 'clipboard-read; clipboard-write; camera; microphone; geolocation; fullscreen; screen-wake-lock');
       f.srcdoc = frameDoc(k); main.appendChild(f); frames[k] = f;
-      // Đóng hàng / Chấm công: đồng bộ nền (web Kho chạy ẩn) để đơn Đóng hàng tự sang Kho → Giao hàng
-      if (k === 'dh' || k === 'cc') setTimeout(startBg, 6000);
     }
+    // đồng bộ nền (web Kho chạy ẩn) chạy liên tục ngay từ lúc mở trang: đơn Đóng hàng tự sang Kho → Giao hàng, kết quả giao về
+    if (k !== 'giao') startBg();
     document.title = k === 'home' ? 'An Tâm' : k === 'truc' ? 'Máy trực đồng bộ An Tâm' : APPS[k][0] + ' – An Tâm';
     var on = k;
     Array.prototype.forEach.call(side.querySelectorAll('[data-app]'), function (b) { if (b.dataset.app === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -354,7 +354,7 @@ HOP_JS = r"""
       var d = document.createElement('div'); d.id = 'hop-truc'; d.className = 'wait';
       d.innerHTML = '<div class="box"><h1>🔄 Máy trực đồng bộ An Tâm</h1>' +
         '<div class="card"><div class="big"><i></i><span class="st">Đang khởi động…</span></div><small class="info"></small></div>' +
-        '<div class="card"><b>Máy này đang tự làm (mỗi 20 giây):</b><ul><li>Nhận đơn web Đóng hàng → lập Phân tuyến kho</li>' +
+        '<div class="card"><b>Máy này đang tự làm (liên tục, vài giây một lần):</b><ul><li>Nhận đơn web Đóng hàng → lập Phân tuyến kho</li>' +
         '<li>Gửi tuyến, đơn, tài khoản giao hàng sang web Giao hàng trên Google</li><li>Nhận kết quả giao, ảnh, vị trí, hành trình về An Tâm</li></ul></div>' +
         '<div class="card"><b>Để chạy liên tục:</b><ul><li>Giữ tab này mở, không tắt máy; tắt chế độ ngủ của máy (Cài đặt › Nguồn › Không bao giờ ngủ)</li>' +
         '<li>Tài khoản claude.ai trên máy này phải có kết nối Google Drive (tài khoản Google giữ thư mục "Giao hàng An Tâm")</li>' +
