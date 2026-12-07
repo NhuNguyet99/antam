@@ -167,7 +167,6 @@ HOP_PICK = """<div id="hop-shell" hidden>
   <button type="button" data-app="kt"><i>🧾</i><span class="l">Kế toán bán hàng</span><span class="s">Kế toán</span></button>
   <div class="grp">Kho – Giao vận</div>
   <button type="button" data-app="kho"><i>🏭</i><span class="l">Kho – Kho vận</span><span class="s">Kho</span></button>
-  <button type="button" data-app="kv" class="sub"><i>🚛</i><span class="l">↳ Kho vận</span><span class="s">Kho vận</span></button>
   <button type="button" data-app="giao"><i>🚚</i><span class="l">Giao hàng</span><span class="s">Giao hàng</span></button>
   <div class="grp">Tài chính</div>
   <button type="button" data-app="quy"><i>💵</i><span class="l">Quỹ tiền mặt</span><span class="s">Quỹ</span></button>
@@ -238,7 +237,7 @@ HOP_JS = r"""
   var KEY = 'antam.app', shell = document.getElementById('hop-shell'), main = document.getElementById('hop-main'), side = document.getElementById('hop-side');
   var pick = document.getElementById('hop-pick'), dot = document.getElementById('hop-bg');
   var APPS = { dh: ['Đóng hàng', 'hop-dh', hopAppDh], kho: ['Kho', 'hop-kho', hopAppKho], giao: ['Giao hàng', 'hop-kho', hopAppKho], cc: ['Chấm công', 'hop-cc', hopAppCc],
-    kt: ['Kế toán bán hàng', 'hop-kt', hopApp_kt], quy: ['Quỹ tiền mặt', 'hop-quy', hopApp_quy], kv: ['Kho vận', 'hop-kv', hopApp_kv] };
+    kt: ['Kế toán bán hàng', 'hop-kt', hopApp_kt], quy: ['Quỹ tiền mặt', 'hop-quy', hopApp_quy] };
   var frames = {}, cur = '', pageStart = Date.now();
   var errLog = (document.getElementById('antam-errlog') || {}).textContent || '';
   var helpers = [hopDay, hopClaude, hopKvGoi].map(String).join('\n');
@@ -272,7 +271,7 @@ HOP_JS = r"""
       if (k === 'dh' || k === 'cc') setTimeout(startBg, 6000);
     }
     document.title = k === 'home' ? 'An Tâm' : k === 'truc' ? 'Máy trực đồng bộ An Tâm' : APPS[k][0] + ' – An Tâm';
-    var on = k === 'kv' ? 'kv' : k;
+    var on = k;
     Array.prototype.forEach.call(side.querySelectorAll('[data-app]'), function (b) { if (b.dataset.app === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     if (frames[k]) setTimeout(function () { try { frames[k].contentWindow.focus(); } catch (e) { /* bỏ qua */ } }, 50);
   }
@@ -387,7 +386,6 @@ def cham_cong():
 EMBED = [  # (khóa, tệp, tên) – web riêng gộp vào trang An Tâm; dữ liệu nằm ở apps/<khóa>/… của kho dữ liệu An Tâm
     ("kt", "ke-toan/ke-toan-ban-hang-antam.html", "Kế toán bán hàng An Tâm"),
     ("quy", "quy-tien-mat/quy-tien-mat-antam.html", "Quỹ tiền mặt An Tâm"),
-    ("kv", "kho-van/kho-van-antam.html", "Kho vận An Tâm"),
 ]
 
 
