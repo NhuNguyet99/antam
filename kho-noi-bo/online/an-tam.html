@@ -15789,7 +15789,7 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
       f.srcdoc = frameDoc(k); main.appendChild(f); frames[k] = f;
     }
     // đồng bộ nền (web Kho chạy ẩn) chạy liên tục ngay từ lúc mở trang: đơn Đóng hàng tự sang Kho → Giao hàng, kết quả giao về
-    if (k !== 'giao') startBg();
+    if (k !== 'giao' && !bgFrame) setTimeout(function () { if (cur !== 'giao') startBg(); }, 2500); // để phân hệ đang mở vẽ xong trước
     document.title = k === 'home' ? 'An Tâm' : k === 'truc' ? 'Máy trực đồng bộ An Tâm' : APPS[k][0] + ' – An Tâm';
     var on = k;
     Array.prototype.forEach.call(side.querySelectorAll('[data-app]'), function (b) { if (b.dataset.app === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
