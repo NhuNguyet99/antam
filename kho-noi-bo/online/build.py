@@ -220,6 +220,34 @@ function hopClaude(k) {
     return window.claude.use(n).then(function (x) { return n === 'db' && x ? wrap(x) : x; });
   } };
 }
+// claude cho các khung phân hệ: dữ liệu ghi (set/update/add/where…) được chép lại thành JSON thuần ngay ở trang chính
+// (đối tượng tạo trong khung con, NaN, undefined… làm kho báo "arguments must be plain JSON data")
+var hopPlainMemo = null;
+function hopPlain(c) {
+  if (!c || !c.use) return c;
+  if (hopPlainMemo && hopPlainMemo[0] === c) return hopPlainMemo[1];
+  function cl(a) { return a && typeof a === 'object' ? JSON.parse(JSON.stringify(a)) : (typeof a === 'number' && !isFinite(a) ? null : a); }
+  function isRef(v) { return !!v && typeof v === 'object' && (typeof v.doc === 'function' || typeof v.onSnapshot === 'function'); }
+  function wrap(x) {
+    var o = {}, seen = { constructor: 1 };
+    for (var p = x; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) Object.getOwnPropertyNames(p).forEach(function (m) {
+      if (seen[m]) return; seen[m] = 1;
+      var v; try { v = x[m]; } catch (e) { return; }
+      if (typeof v !== 'function') { Object.defineProperty(o, m, { get: function () { return x[m]; }, enumerable: true }); return; }
+      o[m] = function () {
+        var a = Array.prototype.map.call(arguments, function (y) { return typeof y === 'function' ? y : cl(y); });
+        var r = v.apply(x, a);
+        if (r && typeof r.then === 'function') return r.then(function (z) { return isRef(z) ? wrap(z) : z; });
+        return isRef(r) ? wrap(r) : r;
+      };
+    });
+    return o;
+  }
+  var w = {}; Object.keys(c).forEach(function (k) { w[k] = c[k]; });
+  w.use = function (n) { return c.use(n).then(function (x) { return n === 'db' && x ? wrap(x) : x; }); };
+  hopPlainMemo = [c, w];
+  return w;
+}
 // Kho vận đọc thẳng dữ liệu An Tâm (trước đây tác vụ định kỳ chép sang gói goi/…)
 async function hopKvGoi(x) {
   var m = {}, now = Date.now(), from = hopDay(now - 8 * 864e5);
@@ -257,7 +285,7 @@ HOP_JS = r"""
   function frameDoc(k) {
     var a = APPS[k];
     // link "#…" trong khung: đổi hash của chính khung (không để trình duyệt mở lại cả trang An Tâm trong khung)
-    var pre = 'window.claude = parent.claude; window.ANTAM_HOP = true; window.ANTAM_ERRLOG = { web: "An Tâm" };' +
+    var pre = 'window.claude = parent.hopPlain ? parent.hopPlain(parent.claude) : parent.claude; window.ANTAM_HOP = true; window.ANTAM_ERRLOG = { web: "An Tâm" };' +
       'addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href^=\\"#\\"]"); if (!a || e.defaultPrevented || (a.target && a.target !== "_self")) return;' +
       ' e.preventDefault(); var h = a.getAttribute("href"); if (h.length > 1) location.hash = h; });' +
       (a[1] === 'hop-kho' ? 'try { localStorage.setItem("mode", JSON.stringify(' + (k === 'giao' ? '"giao"' : '""') + ')); } catch (e) {}' : '');
@@ -350,7 +378,7 @@ HOP_JS = r"""
       f.hidden = true; f.title = 'Đồng bộ nền An Tâm'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
       f.style.cssText = 'display:none;width:0;height:0;border:0';
       f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + document.getElementById('hop-kho').innerHTML +
-        '<script>window.claude = parent.claude; window.ANTAM_HOP = true; window.ANTAM_BG = true;<\/script>' +
+        '<script>window.claude = parent.hopPlain ? parent.hopPlain(parent.claude) : parent.claude; window.ANTAM_HOP = true; window.ANTAM_BG = true;<\/script>' +
         '<script>(' + hopAppKho.toString() + ')();<\/script></body></html>';
       document.body.appendChild(f);
     } catch (e) { console.warn('đồng bộ nền', e); }
