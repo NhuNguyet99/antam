@@ -94,31 +94,28 @@ def build_view(snapshot_path):
 
 
 HOP_TITLE = "An Tâm"
-HOP_DESC = "Web làm việc An Tâm: Đóng hàng · Kho · Giao hàng · Chấm công dùng chung một kho dữ liệu, chuyển dữ liệu cho nhau ngay"
+HOP_DESC = "Phần mềm An Tâm: Đóng hàng · Kế toán bán hàng · Kho – Kho vận · Giao hàng · Quỹ tiền mặt – một trang, chung một kho dữ liệu"
 HOP_CSS = """
-:root { --hp-bg: #f2f5f3; --hp-panel: #ffffff; --hp-ink: #17231d; --hp-muted: #5d6b64; --hp-line: #d9e1dc; --hp-brand: #0f6e5a; --hp-brand-soft: #e2f1ec; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hp-bg: #111814; --hp-panel: #18211c; --hp-ink: #e5ece8; --hp-muted: #9aa9a1; --hp-line: #2c3a33; --hp-brand: #3fb594; --hp-brand-soft: #19362d; } }
-:root[data-theme="dark"] { --hp-bg: #111814; --hp-panel: #18211c; --hp-ink: #e5ece8; --hp-muted: #9aa9a1; --hp-line: #2c3a33; --hp-brand: #3fb594; --hp-brand-soft: #19362d; }
-body.hop-picking { background: var(--hp-bg); color: var(--hp-ink); }
-#hop-pick { min-height: 100vh; display: grid; place-items: center; padding: 24px max(16px, env(safe-area-inset-left, 0px)); font: 18px/1.5 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-#hop-pick .box { width: min(560px, 100%); display: grid; gap: 14px; }
-#hop-pick h1 { margin: 0; font-size: 28px; }
-#hop-pick p { margin: 0; color: var(--hp-muted); font-size: 16px; }
-#hop-pick button { display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center; text-align: left; font: inherit; color: inherit;
-  background: var(--hp-panel); border: 1px solid var(--hp-line); border-radius: 14px; padding: 16px 18px; cursor: pointer; }
-#hop-pick button:hover, #hop-pick button:focus-visible { border-color: var(--hp-brand); background: var(--hp-brand-soft); outline: none; }
-#hop-pick button i { grid-row: span 2; font-style: normal; font-size: 36px; text-align: center; }
-#hop-pick button b { font-size: 21px; }
-#hop-pick button span { color: var(--hp-muted); font-size: 15px; }
-#hop-pick h2 { margin: 14px 0 0; font-size: 19px; }
-#hop-pick .hp-hint { font-size: 14px; }
-#hop-pick .hp-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
-#hop-pick .hp-links a { display: grid; grid-template-columns: 34px 1fr; gap: 0 10px; align-items: center; text-decoration: none; color: inherit;
-  background: var(--hp-panel); border: 1px solid var(--hp-line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
-#hop-pick .hp-links a:hover, #hop-pick .hp-links a:focus-visible { border-color: var(--hp-brand); background: var(--hp-brand-soft); outline: none; }
-#hop-pick .hp-links i { grid-row: span 2; font-style: normal; font-size: 24px; text-align: center; }
-#hop-pick .hp-links b { font-size: 16px; }
-#hop-pick .hp-links span { color: var(--hp-muted); font-size: 13.5px; }
+:root { --hp-bg: #eef2f7; --hp-panel: #ffffff; --hp-ink: #1b2430; --hp-muted: #5b6676; --hp-line: #d6dde8; --hp-brand: #0b62c4; --hp-brand-soft: #e6f0fb; --hp-bar: #0b62c4; --hp-bar-ink: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hp-bg: #10151c; --hp-panel: #18202a; --hp-ink: #e4e9f0; --hp-muted: #9aa6b5; --hp-line: #2a3442; --hp-brand: #5aa2f0; --hp-brand-soft: #1a2c42; --hp-bar: #123a66; --hp-bar-ink: #ffffff; } }
+:root[data-theme="dark"] { --hp-bg: #10151c; --hp-panel: #18202a; --hp-ink: #e4e9f0; --hp-muted: #9aa6b5; --hp-line: #2a3442; --hp-brand: #5aa2f0; --hp-brand-soft: #1a2c42; --hp-bar: #123a66; --hp-bar-ink: #ffffff; }
+body.hop-picking { margin: 0; background: var(--hp-bg); color: var(--hp-ink); }
+#hop-pick { min-height: 100vh; font: 15px/1.45 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#hop-pick .bar { background: var(--hp-bar); color: var(--hp-bar-ink); display: flex; align-items: center; gap: 12px; padding: 10px max(16px, env(safe-area-inset-left, 0px)); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+#hop-pick .bar b { font-size: 19px; letter-spacing: .06em; }
+#hop-pick .bar span { opacity: .85; font-size: 13.5px; }
+#hop-pick .wrap { max-width: 1080px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+#hop-pick .hint { margin: 0; color: var(--hp-muted); font-size: 14px; }
+#hop-pick section { background: var(--hp-panel); border: 1px solid var(--hp-line); border-radius: 6px; }
+#hop-pick h2 { margin: 0; padding: 9px 14px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--hp-brand); border-bottom: 1px solid var(--hp-line); }
+#hop-pick section { overflow: hidden; }
+#hop-pick .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+#hop-pick button { display: grid; grid-template-columns: 44px 1fr; gap: 2px 12px; align-items: center; text-align: left; font: inherit; color: inherit;
+  background: var(--hp-panel); border: 0; box-shadow: 1px 0 var(--hp-line), 0 1px var(--hp-line); padding: 14px; cursor: pointer; min-width: 0; }
+#hop-pick button:hover, #hop-pick button:focus-visible { background: var(--hp-brand-soft); outline: 2px solid var(--hp-brand); outline-offset: -2px; }
+#hop-pick button i { grid-row: span 2; font-style: normal; font-size: 22px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; background: var(--hp-brand-soft); }
+#hop-pick button b { font-size: 15.5px; color: var(--hp-brand); }
+#hop-pick button span { color: var(--hp-muted); font-size: 13px; }
 #hop-switch { position: fixed; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 70;
   font: 600 13px/1 system-ui, sans-serif; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--hp-line); background: var(--hp-panel); color: var(--hp-muted);
   opacity: .82; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
@@ -138,26 +135,69 @@ body.hop-picking { background: var(--hp-bg); color: var(--hp-ink); }
 #hop-truc button { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--hp-brand); background: var(--hp-brand); color: #fff; cursor: pointer; justify-self: start; }
 #hop-truc small { color: var(--hp-muted); }
 """
-HOP_PICK = """<div id="hop-pick" hidden><div class="box">
-  <h1>An Tâm</h1><p>Chọn bộ phận của bạn (máy này sẽ nhớ, lần sau vào thẳng):</p>
-  <button type="button" data-app="dh"><i>📦</i><b>Đóng hàng</b><span>Đơn hàng ngày, tuyến kebab 123, định mức đóng hàng</span></button>
-  <button type="button" data-app="kho"><i>🏭</i><b>Kho</b><span>Phiếu nhập – xuất, tồn kho, phân tuyến, tài khoản giao hàng</span></button>
-  <button type="button" data-app="giao"><i>🚚</i><b>Giao hàng</b><span>Người giao: xem tuyến của mình, báo đã giao kèm ảnh</span></button>
-  <button type="button" data-app="cc"><i>🕒</i><b>Chấm công</b><span>Máy chấm công ở cửa (khuôn mặt, thẻ QR), bảng công – dành cho quản lý</span></button>
-  <button type="button" data-app="truc"><i>🔄</i><b>Máy trực đồng bộ</b><span>Để 1 máy luôn mở trang này: tự chuyển đơn Đóng hàng → Kho → Giao hàng Google và nhận kết quả giao về, không cần ai dùng web</span></button>
-  <h2>Web khác của An Tâm</h2>
-  <p class="hp-hint">Mở ở tab mới. Mỗi web có dữ liệu và quyền riêng: chỉ mở được web chủ trang đã mời bạn.</p>
-  <nav class="hp-links" aria-label="Web khác của An Tâm">
-    <a href="https://claude.ai/artifact/1PqLezLBJk3zZqRSvEs4wT" target="_blank" rel="noopener"><i>💵</i><b>Quỹ tiền mặt</b><span>Phiếu thu – chi, sổ quỹ, kiểm quỹ</span></a>
-    <a href="https://claude.ai/artifact/JvUGzUPjrC93AoNzEbnhC9" target="_blank" rel="noopener"><i>🧾</i><b>Kế toán bán hàng</b><span>Doanh thu, hóa đơn bán hàng</span></a>
-  </nav>
-</div></div>
-<button type="button" id="hop-switch" hidden title="Chọn lại bộ phận (Đóng hàng / Kho / Giao hàng / Chấm công / Máy trực)">⇄ Bộ phận</button>"""
+HOP_PICK = """<div id="hop-pick" hidden>
+  <header class="bar"><b>AN TÂM</b><span>Phần mềm quản lý</span></header>
+  <main class="wrap">
+    <p class="hint">Chọn phân hệ làm việc (máy này sẽ nhớ, lần sau vào thẳng; bấm ⌂ Trang chính để quay lại).</p>
+    <section><h2>Bán hàng</h2><div class="grid">
+      <button type="button" data-app="dh"><i>📦</i><b>Đóng hàng</b><span>Đơn hàng ngày, tuyến, định mức đóng hàng</span></button>
+      <button type="button" data-app="kt"><i>🧾</i><b>Kế toán bán hàng</b><span>Doanh thu, công nợ, hóa đơn bán hàng</span></button>
+    </div></section>
+    <section><h2>Kho – Giao vận</h2><div class="grid">
+      <button type="button" data-app="kho"><i>🏭</i><b>Kho – Kho vận</b><span>Phiếu nhập – xuất, tồn kho, phân tuyến; Kho vận: tổng hợp tuyến, kết quả giao</span></button>
+      <button type="button" data-app="giao"><i>🚚</i><b>Giao hàng</b><span>Người giao: tuyến của mình, báo đã giao kèm ảnh</span></button>
+    </div></section>
+    <section><h2>Tài chính</h2><div class="grid">
+      <button type="button" data-app="quy"><i>💵</i><b>Quỹ tiền mặt</b><span>Phiếu thu – chi, sổ quỹ, kiểm quỹ</span></button>
+    </div></section>
+    <section><h2>Hệ thống</h2><div class="grid">
+      <button type="button" data-app="truc"><i>🔄</i><b>Máy trực đồng bộ</b><span>1 máy luôn mở: tự chuyển đơn Đóng hàng → Kho → Giao hàng Google</span></button>
+    </div></section>
+  </main>
+</div>
+<button type="button" id="hop-switch" hidden title="Về trang chính An Tâm (chọn phân hệ khác)">⌂ Trang chính</button>"""
+HOP_CLAUDE = r"""
+// web gộp (Kế toán, Quỹ, Kho vận): claude riêng, kho dữ liệu đặt dưới apps/<khóa>/
+function hopDay(t) { var d = new Date(t), p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function hopClaude(k) {
+  var P = 'apps/' + k + '/';
+  function wrap(x) {
+    return new Proxy({}, { get: function (t, m) {
+      if (m === 'doc') return function (p) { return x.doc(P + p); };
+      if (m === 'collection') return function (p) { return k === 'kv' && p === 'goi' ? { get: function () { return hopKvGoi(x); } } : x.collection(P + p); };
+      var v = x[m]; return typeof v === 'function' ? v.bind(x) : v;
+    } });
+  }
+  return { use: function (n) {
+    if (!window.claude || !window.claude.use) return Promise.resolve(null);
+    return window.claude.use(n).then(function (x) { return n === 'db' && x ? wrap(x) : x; });
+  } };
+}
+// Kho vận đọc thẳng dữ liệu An Tâm (trước đây tác vụ định kỳ chép sang gói goi/…)
+async function hopKvGoi(x) {
+  var m = {}, now = Date.now(), from = hopDay(now - 8 * 864e5);
+  var ix = await x.doc('khoout/index').get(), s = (ix.exists && ix.data().s) || {};
+  await Promise.all(Object.keys(s).filter(function (id) { return s[id] && String(s[id].date || id).slice(0, 10) >= from; }).map(function (id) {
+    return x.doc('khoout/' + id).get().then(function (d) { if (d.exists) m['dh-' + id] = d.data(); });
+  }));
+  var g = await x.collection('kho/TP/giao').orderBy('date', 'desc').limit(3).get();
+  g.docs.forEach(function (d) {
+    var v = d.data(), a = {}; m['giao-' + d.id] = v;
+    Object.keys(v.d || {}).forEach(function (r) { ((v.d[r] || {}).photos || []).forEach(function (p) { if (/^a:[0-9a-f]{32}$/.test(p)) a[p.slice(2)] = '/_blob/' + p.slice(2); }); });
+    m['anh-' + d.id] = { m: a };
+  });
+  var kh = await x.doc('khovan/kho').get(); if (kh.exists) m.kho = kh.data();
+  var nv = await x.doc('nvpub/list').get(); if (nv.exists) m.nv = nv.data();
+  m.index = { at: hopDay(now) + ' ' + new Date(now).toTimeString().slice(0, 5) };
+  return { docs: Object.keys(m).map(function (id) { return { id: id, exists: true, data: function () { return m[id]; } }; }) };
+}
+"""
 HOP_JS = r"""
 // Trang gộp: mỗi lần mở chỉ chạy 1 web (Đóng hàng hoặc Kho; Giao hàng = web Kho ở chế độ người giao) – các web dùng chung kho dữ liệu
 (function () {
   var KEY = 'antam.app', pick = document.getElementById('hop-pick'), sw = document.getElementById('hop-switch');
-  var APPS = { dh: ['Đóng hàng An Tâm', 'hop-dh', hopAppDh], kho: ['Kho An Tâm', 'hop-kho', hopAppKho], giao: ['Giao hàng An Tâm', 'hop-kho', hopAppKho], cc: ['Chấm công An Tâm', 'hop-cc', hopAppCc] };
+  var APPS = { dh: ['Đóng hàng An Tâm', 'hop-dh', hopAppDh], kho: ['Kho An Tâm', 'hop-kho', hopAppKho], giao: ['Giao hàng An Tâm', 'hop-kho', hopAppKho], cc: ['Chấm công An Tâm', 'hop-cc', hopAppCc],
+    kt: ['Kế toán bán hàng An Tâm', 'hop-kt', hopApp_kt], quy: ['Quỹ tiền mặt An Tâm', 'hop-quy', hopApp_quy], kv: ['Kho vận An Tâm', 'hop-kv', hopApp_kv] };
   function get() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function put(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* trình duyệt chặn lưu */ } }
   function start(k) {
@@ -175,8 +215,12 @@ HOP_JS = r"""
     // nút đổi bộ phận: web Kho thêm vào cuối menu trái, web Đóng hàng thêm vào hàng mục, Giao hàng để nút nổi nhỏ ở góc
     setTimeout(function () {
       var nav = k === 'kho' && document.getElementById('nav'), tabs = k === 'dh' && document.getElementById('tabs');
-      if (nav) { var l = document.createElement('a'); l.href = '#'; l.textContent = '⇄ Đổi bộ phận'; l.onclick = function (e) { e.preventDefault(); sw.onclick(); }; nav.appendChild(l); }
-      else if (tabs) { var t = document.createElement('button'); t.type = 'button'; t.textContent = '⇄ Bộ phận'; t.title = sw.title; t.onclick = function () { sw.onclick(); }; tabs.appendChild(t); }
+      if (nav) {
+        var v = document.createElement('a'); v.href = '#'; v.textContent = '🚛 Kho vận'; v.onclick = function (e) { e.preventDefault(); put('kv'); location.reload(); }; nav.appendChild(v);
+        var l = document.createElement('a'); l.href = '#'; l.textContent = '⌂ Trang chính'; l.onclick = function (e) { e.preventDefault(); sw.onclick(); }; nav.appendChild(l);
+      }
+      else if (k === 'kv') { sw.textContent = '← Kho'; sw.title = 'Về Kho'; sw.onclick = function () { put('kho'); location.reload(); }; sw.hidden = false; }
+      else if (tabs) { var t = document.createElement('button'); t.type = 'button'; t.textContent = '⌂ Trang chính'; t.title = sw.title; t.onclick = function () { sw.onclick(); }; tabs.appendChild(t); }
       else sw.hidden = false;
     }, 300);
   }
@@ -284,6 +328,32 @@ def cham_cong():
     return tpl.strip(), load + js[0]
 
 
+EMBED = [  # (khóa, tệp, tên) – web riêng gộp vào trang An Tâm; dữ liệu nằm ở apps/<khóa>/… của kho dữ liệu An Tâm
+    ("kt", "ke-toan/ke-toan-ban-hang-antam.html", "Kế toán bán hàng An Tâm"),
+    ("quy", "quy-tien-mat/quy-tien-mat-antam.html", "Quỹ tiền mặt An Tâm"),
+    ("kv", "kho-van/kho-van-antam.html", "Kho vận An Tâm"),
+]
+
+
+def embed(k, rel):
+    """Web riêng → <template> + thân hàm hopApp_<k>: các khối <script> nối lại trong 1 hàm, window.claude → claude riêng
+    (hopClaude: db đặt dưới apps/<k>/). Bỏ khối ghi lỗi riêng; SheetJS đã có sẵn trong trang gộp."""
+    h = read(ROOT, "..", *rel.split("/"))
+    h = re.sub(r"<!-- err-log:start -->.*?<!-- err-log:end -->\s*", "", h, flags=re.S)
+    srcs = [u for u in re.findall(r'<script src="([^"]+)"></script>', h) if "xlsx" not in u]
+    h = re.sub(r'<script src="[^"]+"></script>\s*', "", h)
+    rx = r'<script(?: id="[^"]*")?>(.*?)</script>'
+    js = re.findall(rx, h, re.S)
+    tpl = re.sub(rx + r"\s*", "", h, flags=re.S)
+    tpl = re.sub(r'<!doctype[^>]*>|</?html[^>]*>|</?head>|</?body[^>]*>|<meta charset[^>]*>|<meta name="viewport"[^>]*>|<title>.*?</title>|<meta name="(?:description|claude:viewport-fit-sides)"[^>]*>',
+                 "", tpl, flags=re.S | re.I)
+    code = "\n;\n".join(js).replace("window.claude", "claude")
+    if "<script" in tpl.lower() or "</template" in tpl.lower() or "</script" in code.lower():
+        raise SystemExit("%s: không nhúng được (script/template lạ)" % rel)
+    load = "".join("(function () { var s = document.createElement('script'); s.src = %s; document.head.appendChild(s); })();\n" % json.dumps(u) for u in srcs)
+    return tpl.strip(), "var claude = hopClaude(%s);\n%s%s" % (json.dumps(k), load, code)
+
+
 def build_hop():
     """Trang gộp An Tâm: web Đóng hàng + web Kho (có chế độ Giao hàng) trong 1 trang claude.ai, chung 1 kho dữ liệu."""
     markup, css, backend, app = parts()
@@ -298,6 +368,7 @@ def build_hop():
     cc_tpl, cc_js = cham_cong()
     if "</script" in dh_js.lower():
         raise SystemExit("đóng hàng chứa </script")
+    emb = [(k, name) + embed(k, rel) for k, rel, name in EMBED]
     return "\n".join([
         "<title>%s</title>" % HOP_TITLE,
         '<meta name="description" content="%s">' % HOP_DESC,
@@ -311,7 +382,9 @@ def build_hop():
         '<template id="hop-kho"><style id="app-style">%s</style>\n%s</template>' % (css, markup),
         '<script src="%s"></script>' % SHEETJS,
         '<template id="hop-cc">%s</template>' % cc_tpl,
-        '<script id="antam-hop">window.ANTAM_HOP=true;\nfunction hopAppDh() {\n%s\n}\nfunction hopAppKho() {\n%s\n%s\n}\nfunction hopAppCc() {\n%s\n}\n%s</script>' % (dh_js, backend, app, cc_js, HOP_JS),
+    ] + ['<template id="hop-%s">%s</template>' % (k, tpl) for k, n, tpl, js in emb] + [
+        '<script id="antam-hop">window.ANTAM_HOP=true;\n%s\nfunction hopAppDh() {\n%s\n}\nfunction hopAppKho() {\n%s\n%s\n}\nfunction hopAppCc() {\n%s\n}\n%s\n%s</script>' % (
+            HOP_CLAUDE, dh_js, backend, app, cc_js, "".join("function hopApp_%s() {\n%s\n}\n" % (k, js) for k, n, tpl, js in emb), HOP_JS),
     ])
 
 
