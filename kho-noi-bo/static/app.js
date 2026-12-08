@@ -515,6 +515,16 @@ function setPrintContent(html, orientation) {
   document.body.classList.toggle('has-print', !!html);
 }
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+// Ctrl+P trên claude.ai: Chrome in nguyên trang claude.ai (khung phân hệ bị cắt theo chiều cao màn hình), trừ khi khung
+// đang được chọn chữ – khi đó chỉ in khung này, chia trang đủ. Nên chọn sẵn (không tô màu) bản xem trước khi hộp in đang mở.
+function holdPrintSel(el) {
+  if (!el) return () => {};
+  const pick = () => { try { if (!el.isConnected) return; const s = getSelection(); if (s.isCollapsed || !el.contains(s.anchorNode)) s.selectAllChildren(el); } catch (e) { /* bỏ qua */ } };
+  const onKey = e => { if (e.key === 'Control' || e.key === 'Meta' || ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'p')) pick(); };
+  el.classList.add('psel'); pick();
+  document.addEventListener('keydown', onKey, true);
+  return () => { document.removeEventListener('keydown', onKey, true); try { const s = getSelection(); if (s.anchorNode && el.contains(s.anchorNode)) s.removeAllRanges(); } catch (e) { /* bỏ qua */ } };
+}
 function printHtml(html, orientation = 'portrait', filename = 'ban-in-kho') {
   if (!ONLINE) {
     setPrintContent(html, orientation);
@@ -524,9 +534,10 @@ function printHtml(html, orientation = 'portrait', filename = 'ban-in-kho') {
   // Trang trên claude.ai không được tự mở hộp thoại In: chuẩn bị sẵn bản in, người dùng bấm Ctrl+P / ⌘+P
   setPrintContent(html, orientation);
   const safe = String(filename).replace(/[^\w.\- ]+/g, '-').replace(/-+/g, '-') || 'ban-in-kho';
+  let stopSel = () => {};
   const m = openModal({
     title: 'Xem trước bản in', wide: true, saveText: '⬇ Tải file để in',
-    onClose: () => setPrintContent(''),
+    onClose: () => { stopSel(); setPrintContent(''); },
     body: `<div class="callout" style="margin:0 0 12px">Để in ngay: bấm <kbd>${IS_MAC ? '⌘' : 'Ctrl'}</kbd> + <kbd>P</kbd> trên bàn phím
       (điện thoại: menu trình duyệt → In / Chia sẻ → In). Hộp thoại In chỉ in phiếu bên dưới.
       <span class="small muted">Nếu máy không in được theo cách này, bấm <b>Tải file để in</b>.</span></div>
@@ -540,6 +551,7 @@ function printHtml(html, orientation = 'portrait', filename = 'ban-in-kho') {
       return true;
     },
   });
+  stopSel = holdPrintSel($('.print-preview', m.root));
   return m;
 }
 async function saveTextFile(filename, data) {

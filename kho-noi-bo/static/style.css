@@ -254,6 +254,7 @@ body[data-wh="TP"] #nav [data-only="TP"], body[data-wh="NVL"] #nav [data-only="N
 @media (max-width: 560px) { .wh-badge { display: none; } }
 
 /* xem trước bản in (bản online) */
+.psel::selection, .psel ::selection { background: transparent; }
 .print-preview { background: #fff; color: #000; border: 1px solid var(--line); border-radius: 6px; padding: 18px; overflow: auto; max-height: 62vh; }
 .print-preview .doc + .doc { border-top: 2px dashed #b9bec6; margin-top: 18px; padding-top: 18px; }
 #refresh-btn { background: var(--warn-bg); border-color: #f3d79b; color: var(--warn); font-weight: 600; }
