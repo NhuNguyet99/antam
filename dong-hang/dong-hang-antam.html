@@ -1419,25 +1419,25 @@ function viewTrack(main) {
    cfg/tk {a: {id: {user, name, role: 'ql' | 'dp' | 'nhap', active, salt, pw, at, by}|null}}. Chưa có tài khoản nào thì web dùng như cũ.
    Có tài khoản: ai mở web cũng phải đăng nhập bằng nick + mật khẩu (kể cả chủ trang); tên tài khoản ghi vào cột Người tạo đơn.
    ep: lúc bấm "Đăng xuất tất cả" – phiên đăng nhập trước lúc đó hết hiệu lực.
-   Quyền Nhập liệu: Đơn hàng ngày, Tuyến 123, Định mức đóng hàng, Khách hàng (thêm / sửa), Thống kê, Định mức & cài đặt.
+   Quyền Nhập liệu: Đơn hàng ngày, Tuyến 123, Định mức đóng hàng, Khách hàng (thêm / sửa / xóa), Thống kê, Định mức & cài đặt.
    Quyền Điều phối: thêm chia tuyến (cột Tuyến, quy tắc chia tuyến), chọn người giao, gửi ngay sang Giao hàng & Kho.
-   Quyền Quản lý: thêm Định mức & cài đặt, Nhập từ sheet, Tài khoản, quy tắc chia tuyến, giá Tuyến 123, xóa khách, cập nhật từ MISA. */
+   Quyền Quản lý: thêm Định mức & cài đặt, Nhập từ sheet, Tài khoản, quy tắc chia tuyến, giá Tuyến 123, cập nhật từ MISA. */
 // danh sách quyền (tích chọn riêng cho từng tài khoản); mục = tab có cùng mã
 const PERMS = [
   ['Nhập liệu', [['don', 'Đơn hàng ngày – xem'], ['donNhap', 'Đơn hàng ngày – nhập / sửa đơn'], ['t123', 'Tuyến kebab 123 – xem'], ['t123Nhap', 'Tuyến kebab 123 – nhập / sửa đơn'],
     ['in', 'Định mức đóng hàng – xem & in'],
-    ['khach', 'Khách hàng – thêm / sửa thông tin'], ['gh', 'Theo dõi giao hàng'], ['tk', 'Thống kê']]],
+    ['khach', 'Khách hàng – thêm / sửa thông tin'], ['xoa', 'Khách hàng – xóa khách'], ['gh', 'Theo dõi giao hàng'], ['tk', 'Thống kê']]],
   ['Điều phối', [['tuyen', 'Đổi tuyến của đơn / khách'], ['quytac', 'Sửa quy tắc chia tuyến'], ['nguoigiao', 'Chọn người giao từng tuyến'], ['gui', 'Gửi ngay sang Giao hàng & Kho'],
     ['taixe', 'Tài khoản giao hàng (nick + PIN người giao)']]],
-  ['Quản lý', [['xoa', 'Xóa khách'], ['misa', 'Cập nhật khách từ MISA'], ['gia', 'Sửa giá Tuyến 123'], ['nhap', 'Nhập từ sheet (Đơn hàng, Tuyến 123)'],
+  ['Quản lý', [['misa', 'Cập nhật khách từ MISA'], ['gia', 'Sửa giá Tuyến 123'], ['nhap', 'Nhập từ sheet (Đơn hàng, Tuyến 123)'],
     ['cd', 'Định mức & cài đặt'], ['acc', 'Quản lý tài khoản & phân quyền']]],
 ];
 const PERM_KEYS = PERMS.flatMap(([, l]) => l.map(x => x[0]));
 const PERM_LAB = Object.fromEntries(PERMS.flatMap(([, l]) => l));
 const VIEWS = ['don', 't123', 'in', 'khach', 'gh', 'taixe', 'tk', 'cd', 'nhap', 'acc'];
 // Điều phối: chỉ xem đơn (không nhập / sửa số lượng), được chia tuyến, chọn người giao, gửi ngay
-const PRESET = { nhap: ['don', 'donNhap', 't123', 't123Nhap', 'in', 'khach', 'gh', 'tk', 'cd'], dp: ['don', 't123', 'in', 'khach', 'gh', 'tk', 'tuyen', 'quytac', 'nguoigiao', 'gui', 'taixe'], ql: PERM_KEYS };
-const PERM_V = 5; // bản 1: 'don' / 't123' gồm cả nhập đơn; bản 2: chưa có 'gh' (theo dõi giao hàng – cấp cho mọi người); bản 3: Nhập liệu chưa có 'cd'; bản 4: chưa có 'taixe'
+const PRESET = { nhap: ['don', 'donNhap', 't123', 't123Nhap', 'in', 'khach', 'xoa', 'gh', 'tk', 'cd'], dp: ['don', 't123', 'in', 'khach', 'gh', 'tk', 'tuyen', 'quytac', 'nguoigiao', 'gui', 'taixe'], ql: PERM_KEYS };
+const PERM_V = 6; // bản 5: Nhập liệu chưa được xóa khách; bản 1: 'don' / 't123' gồm cả nhập đơn; bản 2: chưa có 'gh' (theo dõi giao hàng – cấp cho mọi người); bản 3: Nhập liệu chưa có 'cd'; bản 4: chưa có 'taixe'
 document.head.insertAdjacentHTML('beforeend', `<style>${PERM_KEYS.map(k => `body.no-p-${k} .p-${k}`).join(',')} { display: none !important; }</style>`);
 const SESSION_DAYS = 30;
 const newSess = (id, pw) => ({ id, sig: pw.slice(0, 24), iat: Date.now(), exp: Date.now() + SESSION_DAYS * 864e5 });
@@ -1455,6 +1455,7 @@ function permsOf(a) {
   if ((a.pv || 1) < 2) { if (p.has('don')) p.add('donNhap'); if (p.has('t123')) p.add('t123Nhap'); }
   if ((a.pv || 1) < 3) p.add('gh');
   if ((a.pv || 1) < 4 && roleOf(a) === 'nhap') p.add('cd'); // Nhập liệu được sửa Định mức & cài đặt
+  if ((a.pv || 1) < 6 && roleOf(a) === 'nhap') p.add('xoa'); // Nhập liệu được xóa khách
   if ((a.pv || 1) < 5 && roleOf(a) !== 'nhap') p.add('taixe'); // Tài khoản giao hàng chuyển từ web Kho sang (Điều phối, Quản lý)
   return p;
 }
