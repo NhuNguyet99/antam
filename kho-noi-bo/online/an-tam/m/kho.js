@@ -3720,7 +3720,7 @@ function productCombo(code, onPick, { placeholder = 'Gõ mã hoặc tên hàng (
 
 /* ============================================================ in ấn */
 function pageCss(orientation) {
-  return `@page { size: ${(S.meta.settings.paper || 'A4')} ${orientation}; margin: 10mm 12mm; }`;
+  return `@page { size: ${(S.meta.settings.paper || 'A4')} ${orientation}; margin: 4mm; }`; // in tỉ lệ 100%, lề tối thiểu
 }
 function allCss() {
   let css = '';

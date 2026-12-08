@@ -2751,7 +2751,7 @@ function colChooser({ title, groups, key, onChange, extra = '', bindExtra }) {
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 function setPrint(title, body, land = true) {
   let ps = $('#page-style'); if (!ps) { ps = document.createElement('style'); ps.id = 'page-style'; document.head.appendChild(ps); }
-  ps.textContent = body ? `@media print { @page { size: A4 ${land ? 'landscape' : 'portrait'}; margin: 10mm; } }` : '';
+  ps.textContent = body ? `@media print { @page { size: A4 ${land ? 'landscape' : 'portrait'}; margin: 4mm; } }` : ''; // in tỉ lệ 100%, lề tối thiểu
   $('#print-area').innerHTML = body || '';
   document.body.classList.toggle('printing', !!body);
   if (body) { setPrint.old = setPrint.old || document.title; document.title = title; } else if (setPrint.old) { document.title = setPrint.old; setPrint.old = null; }
@@ -2836,7 +2836,7 @@ function printablePage(title, body, autoPrint, land = true) {
   const css = $('#app-css').textContent;
   return `<!doctype html><html lang="vi" data-theme="light"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}
     body{background:#fff;color:#111;padding:16px} .tw{overflow:visible;border:0} th{position:static} tr.grp td{background:#eef4f1;color:#0f6e5a}
-    @page{size:A4 ${land ? 'landscape' : 'portrait'};margin:10mm} table{font-size:14.5px} *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    @page{size:A4 ${land ? 'landscape' : 'portrait'};margin:4mm} @media print{body{padding:0}} table{font-size:14.5px} *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     h3{break-after:avoid} tr{break-inside:avoid}
     .pbar{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:center;padding:8px;margin:-16px -16px 12px;background:#0f6e5a;color:#fff;font:17px system-ui,sans-serif}
     .pbar button{font:inherit;font-weight:700;padding:6px 16px;border-radius:6px;border:0;background:#fff;color:#0f6e5a;cursor:pointer}
