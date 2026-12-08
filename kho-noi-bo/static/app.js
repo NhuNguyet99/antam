@@ -117,7 +117,8 @@ async function gasSync(ask) {
 function gasSoon() {
   if (!GAS_HERE || !gasStart.on) return;
   clearTimeout(gasSoon.t);
-  gasSoon.t = setTimeout(() => gasSync(false).then(gasStatus), 800);
+  // đang đồng bộ dở: đợi lượt đó xong rồi đẩy tiếp ngay (không chờ lượt 8 giây sau)
+  gasSoon.t = setTimeout(() => (gasSync.busy ? gasSoon() : gasSync(false).then(gasStatus)), 800);
 }
 function gasStart() {
   if (!GAS_HERE || gasStart.on) return;
@@ -3754,7 +3755,8 @@ async function pullDhInbox() {
   try { await pullDhInbox1(); } catch (e) { console.warn('dhin', e); dhBusy = false; }
 }
 async function pullDhInbox1() {
-  if (!ONLINE || VIEW || dhBusy) return;
+  if (dhBusy) { pullDhInbox.again = true; return; } // đơn mới đến lúc đang nhận: nhận tiếp ngay sau lượt này
+  if (!ONLINE || VIEW) return;
   if (!dhTimer) dhTimer = setInterval(pullDhInbox, DH_EVERY);
   dhBusy = true;
   const got = [];
@@ -3802,7 +3804,7 @@ async function pullDhInbox1() {
         got.push(`${vnDate(x.date)} – ${x.kind === 't123' ? 'tuyến kebab 123' : 'đơn hàng ngày'} (${p.rows.length} khách)`);
       } catch (e) { console.warn('dhin', x.id, e); }
     }
-  } finally { dhBusy = false; }
+  } finally { dhBusy = false; if (pullDhInbox.again) { pullDhInbox.again = false; setTimeout(pullDhInbox, 200); } }
   if (!got.length) return;
   pullDhInbox.lastAt = Date.now();
   gasSoon();
