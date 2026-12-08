@@ -130,33 +130,6 @@ function cachePut_(key, tag, s, sec) {
   m[key] = tag + ':' + n;
   try { c.putAll(m, sec); } catch (e) { try { c.remove(key); } catch (e2) { /* bỏ qua */ } }
 }
-/* Tự dọn dẹp Drive (chạy ngầm, tối đa 1 lần / 10 phút): xóa HẲN các tệp antam-out-*.json cũ trong thư mục Giao hàng
-   (kể cả trong thùng rác), giữ 3 tệp mới nhất. Mỗi lần đồng bộ An Tâm tạo 1 tệp mới ~100 KB; để trong thùng rác lâu ngày
-   làm đầy Drive → An Tâm không gửi được đơn sang. Chỉ xóa tệp antam-out trong thư mục này, không đụng tệp khác. */
-function donDep_(force) {
-  const c = CacheService.getScriptCache();
-  if (!force && c.get('donDep')) return 0;
-  c.put('donDep', '1', 600);
-  const folder = props_().folder, tok = ScriptApp.getOAuthToken(), H = { Authorization: 'Bearer ' + tok };
-  const q = encodeURIComponent("'" + folder + "' in parents and name contains 'antam-out-'");
-  let files = [], page = '';
-  do {
-    const r = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=nextPageToken,files(id,name,trashed)&q=' + q + (page ? '&pageToken=' + encodeURIComponent(page) : ''), { headers: H }).getContentText());
-    files = files.concat(r.files || []); page = r.nextPageToken || '';
-  } while (page && files.length < 20000);
-  files = files.filter(f => /^antam-out-.*\.json$/.test(f.name));
-  const live = files.filter(f => !f.trashed).sort((a, b) => (a.name < b.name ? 1 : -1)), keep = {};
-  live.slice(0, 3).forEach(f => { keep[f.id] = 1; });
-  const del = files.filter(f => !keep[f.id]).slice(0, force ? 2000 : 300);
-  // xóa theo lô 50 tệp / lần gọi (fetchAll) cho nhanh
-  for (let i = 0; i < del.length; i += 50) {
-    UrlFetchApp.fetchAll(del.slice(i, i + 50).map(f => ({ url: 'https://www.googleapis.com/drive/v3/files/' + f.id, method: 'delete', headers: H, muteHttpExceptions: true })));
-  }
-  if (del.length) console.log('Đã xóa hẳn ' + del.length + ' tệp antam-out cũ');
-  return del.length;
-}
-/* Chạy tay 1 lần khi Drive đầy: Apps Script › chọn hàm donDepNgay › ▶ Chạy (xem số tệp đã xóa ở Nhật ký thực thi) */
-function donDepNgay() { let n = 0, k; do { k = donDep_(true); n += k; } while (k >= 2000); console.log('Tổng đã xóa: ' + n + ' tệp'); }
 // tệp antam-out mới nhất (An Tâm ghi); xem lại danh sách tệp mỗi 5 giây (đơn mới từ Đóng hàng hiện gần như ngay)
 function outData_() {
   const c = CacheService.getScriptCache();
@@ -169,8 +142,7 @@ function outData_() {
     if (!files.length) throw err_(503, 'Chưa có dữ liệu tuyến từ An Tâm – nhờ kho mở web Kho An Tâm (máy có kết nối Google Drive) để gửi tuyến.');
     id = files[0].getId();
     // giữ 3 tệp mới nhất, bỏ các tệp cũ (đã có bản mới hơn)
-    // tệp cũ: xóa hẳn (không để trong thùng rác chiếm dung lượng Drive) – xem donDep_
-    try { donDep_(); } catch (e) { console.warn('dọn dẹp', e); }
+    files.slice(3).forEach(f => { try { f.setTrashed(true); } catch (e) { /* tệp của người khác */ } });
     c.put('outId', id, 5);
   }
   const hit = cacheGet_('out');
