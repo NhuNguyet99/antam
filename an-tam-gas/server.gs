@@ -202,6 +202,15 @@ const dbId_ = () => { const P = PropertiesService.getScriptProperties(); return 
 
 // CHỈ dùng trước khi chính thức chuyển sang trang này: xóa dữ liệu trong bảng, chép lại từ tệp antam-import.json mới nhất
 // (mọi máy đang mở tự tải lại). Tài khoản đăng nhập giữ nguyên.
+// quên mật khẩu chủ trang: chạy hàm này trong trình soạn Apps Script → nhật ký in mật khẩu mới của tài khoản "chu"
+function matKhauMoi() {
+  const users = users_();
+  const pass = Math.random().toString(36).slice(2, 8) + Math.floor(100 + Math.random() * 900);
+  users['chu'] = mkUser_('chu', pass, 'admin', 'Chủ trang');
+  saveUsers_(users);
+  console.log('Mật khẩu mới của tài khoản chu: ' + pass);
+}
+
 function nhapLai() {
   ['main', 'lazy'].forEach(k => { const sh = sheet_(k); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getMaxColumns()).clearContent(); });
   const P = PropertiesService.getScriptProperties();
