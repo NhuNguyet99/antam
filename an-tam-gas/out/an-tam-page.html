@@ -12835,7 +12835,10 @@ function faceReady() {
     const fa = window.faceapi;
     try { await fa.tf.setBackend('webgl'); } catch (e) { /* máy không có WebGL: dùng CPU */ }
     await fa.tf.ready();
-    await Promise.all([fa.nets.ssdMobilenetv1.loadFromUri('model'), fa.nets.faceLandmark68Net.loadFromUri('model'), fa.nets.faceRecognitionNet.loadFromUri('model')]);
+    // bản Google Apps Script: trang không có thư mục model/ đi kèm → lấy tệp mô hình từ CDN
+    let gas = !!window.ANTAM_GAS; try { gas = gas || !!(parent && parent.ANTAM_GAS); } catch (e) { /* khung khác nguồn */ }
+    const MODEL = gas ? 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model' : 'model';
+    await Promise.all([fa.nets.ssdMobilenetv1.loadFromUri(MODEL), fa.nets.faceLandmark68Net.loadFromUri(MODEL), fa.nets.faceRecognitionNet.loadFromUri(MODEL)]);
     FACE.msg = ''; bump(); return fa;
   })().catch(e => { FACE.ready = null; FACE.msg = 'Không tải được bộ nhận diện khuôn mặt (' + ((e && e.message) || e) + '). Kiểm tra mạng rồi bấm lại.'; bump(); throw e; });
   return FACE.ready;
