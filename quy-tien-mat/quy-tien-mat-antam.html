@@ -858,7 +858,8 @@ function phieuView(id) {
       <div id="pv-cf"></div>
     </div>
     <footer>
-      ${S.downloads ? '<button class="btn" type="button" id="pv-print">Tải phiếu để in</button>' : ''}
+      ${p.huy ? '' : '<button class="btn pri" type="button" id="pv-in">🖨 In phiếu</button>'}
+      ${S.downloads ? '<button class="btn" type="button" id="pv-print">Tải phiếu</button>' : ''}
       ${canChange(p) ? '<button class="btn danger" type="button" id="pv-huy">Hủy phiếu</button>' + (p.chuyen ? '' : '<button class="btn" type="button" id="pv-edit">Sửa</button>') : ''}
       ${p.loai === 'chi' && !p.huy && canWrite() && !canChange(p) ? '<button class="btn" type="button" id="pv-hd">Cập nhật hóa đơn</button>' : ''}
       ${S.me.canEdit && canWrite() && !p.huy && !p.chuyen ? (ap && ap.ok ? '<button class="btn" type="button" id="pv-unap">Bỏ duyệt</button>' : '<button class="btn pri" type="button" id="pv-ap">Duyệt phiếu</button>') : ''}
@@ -867,6 +868,7 @@ function phieuView(id) {
   const pa = $('#pv-anh', el); if (pa) pa.onclick = e => { const b = e.target.closest('button[data-i]'); if (b) lightbox('/_blob/' + p.anh[+b.dataset.i]); };
   const ed = $('#pv-edit', el); if (ed) ed.onclick = () => phieuForm(p.loai, Object.assign({}, p, { __orig: p }));
   const pr = $('#pv-print', el); if (pr) pr.onclick = () => downloadVoucher(p);
+  const pin = $('#pv-in', el); if (pin) pin.onclick = () => printVouchers([p]);
   const hb2 = $('#pv-hd', el); if (hb2) hb2.onclick = () => hdForm(p);
   const hb = $('#pv-huy', el); if (hb) hb.onclick = () => {
     $('#pv-cf', el).innerHTML = `<div class="confirm"><b>Hủy phiếu ${esc(p.so)}?</b><span class="small">Phiếu vẫn còn trong sổ (gạch ngang) nhưng không tính vào tồn quỹ.</span>
@@ -961,14 +963,15 @@ function hdForm(p) {
 }
 
 // Phiếu in theo mẫu 01-TT / 02-TT (Thông tư 200/2014/TT-BTC), tải về rồi mở bằng trình duyệt để in
-function downloadVoucher(p) {
-  const thu = p.loai === 'thu';
-  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(p.so)}</title><style>
+const VOUCHER_CSS = `
 body{font:15px/1.6 "Times New Roman",serif;color:#000;margin:24px auto;max-width:760px;padding:0 16px}
 .h{display:flex;justify-content:space-between;gap:20px}.c{text-align:center}h1{font-size:22px;margin:14px 0 2px;letter-spacing:1px}
 .r{margin:6px 0}.sig{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;margin-top:28px;font-size:14px}.sig i{display:block;font-size:12px}
-@media print{body{margin:0}}</style></head><body>
-<div class="h"><div><b>Công ty TNHH SX-TM Ẩm Thực An Tâm</b><br>Quỹ: ${esc(quyName(p.quy))}</div><div class="c"><b>Mẫu số ${thu ? '01-TT' : '02-TT'}</b><br><i>(Ban hành theo Thông tư số 200/2014/TT-BTC<br>ngày 22/12/2014 của Bộ Tài chính)</i></div></div>
+@media print{body{margin:0}}`;
+// nội dung 1 phiếu thu / chi (mẫu 01-TT, 02-TT)
+function voucherBody(p) {
+  const thu = p.loai === 'thu';
+  return `<div class="h"><div><b>Công ty TNHH SX-TM Ẩm Thực An Tâm</b><br>Quỹ: ${esc(quyName(p.quy))}</div><div class="c"><b>Mẫu số ${thu ? '01-TT' : '02-TT'}</b><br><i>(Ban hành theo Thông tư số 200/2014/TT-BTC<br>ngày 22/12/2014 của Bộ Tài chính)</i></div></div>
 <div class="c"><h1>${thu ? 'PHIẾU THU' : 'PHIẾU CHI'}</h1><i>Ngày ${p.ngay.slice(8, 10)} tháng ${p.ngay.slice(5, 7)} năm ${p.ngay.slice(0, 4)}</i><br>Số: <b>${esc(p.so)}</b></div>
 <p class="r">Họ và tên người ${thu ? 'nộp' : 'nhận'} tiền: <b>${esc(p.doi_tuong) || '................................................'}</b></p>
 ${nccOf(p) ? `<p class="r">${thu ? 'Đơn vị' : 'Nhà cung cấp'}: <b>${esc(nccOf(p))}</b>${p.ncc.mst ? ' – MST: ' + esc(p.ncc.mst) : ''}${p.ncc.dia_chi ? '<br>Địa chỉ: ' + esc(p.ncc.dia_chi) : ''}</p>` : ''}
@@ -978,8 +981,102 @@ ${nccOf(p) ? `<p class="r">${thu ? 'Đơn vị' : 'Nhà cung cấp'}: <b>${esc(n
 <p class="r">Kèm theo chứng từ gốc: ${[hdOf(p) === 'co' ? `Hóa đơn số ${esc(p.hd.so)}${p.hd.ky_hieu ? ', ký hiệu ' + esc(p.hd.ky_hieu) : ''}${p.hd.ngay ? ', ngày ' + vnDate(p.hd.ngay) : ''}` : '', esc(p.chungtu)].filter(Boolean).join('; ') || '...........'}</p>
 <div class="sig"><div><b>Giám đốc</b><i>(Ký, họ tên, đóng dấu)</i></div><div><b>Kế toán trưởng</b><i>(Ký, họ tên)</i></div><div><b>${bpOf(p.quy) === 'kt' ? 'Kế toán bán hàng' : 'Thủ quỹ'}</b><i>(Ký, họ tên)</i></div><div><b>Người lập phiếu</b><i>(Ký, họ tên)</i></div><div><b>Người ${thu ? 'nộp' : 'nhận'} tiền</b><i>(Ký, họ tên)</i></div></div>
 <p style="margin-top:90px">Đã ${thu ? 'nhận đủ' : 'nhận đủ'} số tiền (viết bằng chữ): ...............................................................</p>
-</body></html>`;
+`;
+}
+function downloadVoucher(p) {
+  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(p.so)}</title><style>${VOUCHER_CSS}</style></head><body>${voucherBody(p)}</body></html>`;
   S.downloads.save({ filename: `${p.so}.html`, data: new Blob([html], { type: 'text/html' }) }).then(r => { if (r && r.status === 'saved') toast('Đã tải phiếu – mở file bằng trình duyệt rồi bấm In.'); }).catch(e => { if (e && e.code !== 'declined') toast('Không tải được: ' + (e.message || e.code), true); });
+}
+
+// In phiếu (giống các phân hệ khác của An Tâm): bấm In là mở hộp in; trình duyệt chặn lệnh in thì hiện bản xem trước
+// + hướng dẫn bấm Ctrl + P + tải file in. Phiếu đặt vào #print-area (trang gộp An Tâm chép vùng này ra khi in).
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+const KHO_IN = { a5: ['A5 ngang – mỗi phiếu 1 trang', 'A5 landscape', 1], a4x2: ['A4 dọc – 2 phiếu 1 trang', 'A4 portrait', 2], a4: ['A4 dọc – mỗi phiếu 1 trang', 'A4 portrait', 1] };
+const khoIn = () => (KHO_IN[store.get('qtm.khoin')] ? store.get('qtm.khoin') : 'a5');
+const PRINT_CSS = `.vc{font:14px/1.5 "Times New Roman",serif;color:#000;background:#fff}
+.vc .h{display:flex;justify-content:space-between;gap:20px}.vc .c{text-align:center}.vc h1{font-size:20px;margin:8px 0 2px;letter-spacing:1px}
+.vc .r{margin:4px 0}.vc .sig{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;margin-top:18px;font-size:13px}.vc .sig i{display:block;font-size:11px}
+.vc .ky{margin-top:50px}.pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
+.pg.x2 .vc{height:136mm;overflow:hidden;box-sizing:border-box;padding-top:2mm}.pg.x2 .vc+.vc{border-top:1px dashed #888;padding-top:6mm}`;
+function printHtml(list, kho) {
+  const per = KHO_IN[kho][2], pages = [];
+  for (let i = 0; i < list.length; i += per) pages.push(`<div class="pg${per > 1 ? ' x2' : ''}">${list.slice(i, i + per).map(p => `<div class="vc">${voucherBody(p).replace('<p style="margin-top:90px">', '<p class="ky">')}</div>`).join('')}</div>`);
+  return pages.join('');
+}
+function printArea(html, kho) {
+  let el = document.getElementById('print-area'), st = document.getElementById('print-style');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'print-area'; document.body.appendChild(el);
+    st = document.createElement('style'); st.id = 'print-style'; document.head.appendChild(st);
+  }
+  st.textContent = `#print-area{display:none}${PRINT_CSS}
+.psel::selection,.psel ::selection{background:transparent}
+@media print{@page{size:${KHO_IN[kho || 'a5'][1]};margin:8mm}body.printing>*:not(#print-area){display:none!important}body.printing #print-area{display:block!important}}`;
+  el.innerHTML = html;
+  document.body.classList.toggle('printing', !!html);
+}
+// bản in đang hiện trong khung xem trước: chọn sẵn (không tô màu) để Ctrl + P trong khung claude.ai chỉ in phần này
+function holdPrintSel(el) {
+  if (!el) return () => {};
+  const pick = () => { try { if (!el.isConnected) return; const s = getSelection(); if (s.isCollapsed || !el.contains(s.anchorNode)) s.selectAllChildren(el); } catch (e) { /* bỏ qua */ } };
+  const onKey = e => { if (e.key === 'Control' || e.key === 'Meta' || ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'p')) pick(); };
+  el.classList.add('psel'); pick();
+  document.addEventListener('keydown', onKey, true);
+  return () => { document.removeEventListener('keydown', onKey, true); try { const s = getSelection(); if (s.anchorNode && el.contains(s.anchorNode)) s.removeAllRanges(); } catch (e) { /* bỏ qua */ } };
+}
+async function printVouchers(list, kho) {
+  list = list.filter(p => p && !p.huy);
+  if (!list.length) { toast('Không có phiếu nào để in (phiếu đã hủy không in).', true); return; }
+  kho = KHO_IN[kho] ? kho : khoIn();
+  const body = printHtml(list, kho), title = list.length === 1 ? list[0].so : `${list.length} phiếu thu chi`;
+  printArea(body, kho);
+  const oldTitle = document.title; document.title = title;
+  let before = false, after = false;
+  const onB = () => { before = true; }, onA = () => { after = true; };
+  addEventListener('beforeprint', onB); addEventListener('afterprint', onA);
+  try { window.print(); } catch (e) { console.warn('print', e); }
+  await sleep(120);
+  removeEventListener('beforeprint', onB);
+  if (before) {
+    if (!after) await new Promise(res => { const t = setInterval(() => { if (after) { clearInterval(t); res(); } }, 300); setTimeout(() => { clearInterval(t); res(); }, 180000); });
+    removeEventListener('afterprint', onA); printArea(''); document.title = oldTitle; return;
+  }
+  removeEventListener('afterprint', onA);
+  // trình duyệt chặn lệnh in từ trang: bản in để sẵn, người dùng bấm Ctrl + P (như Đóng hàng, Kho)
+  const k = IS_MAC ? '⌘' : 'Ctrl';
+  const el = openDlg('wide', `<header><h2>Bản in đã sẵn sàng – bấm ${k} + P</h2><button class="btn ghost sm" type="button" data-x>Đóng</button></header>
+    <div class="body"><div class="banner" style="margin:0">Bấm <b>${k} + P</b> trên bàn phím để mở hộp thoại in – chỉ in ${list.length} phiếu bên dưới (${esc(KHO_IN[kho][0])}). Điện thoại: menu trình duyệt → In. In xong bấm Đóng.</div>
+      <div class="pv-box" style="max-height:min(62vh,640px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff;padding:12px"><div class="paper">${body}</div></div></div>
+    <footer>${S.downloads ? '<button class="btn" type="button" id="pr-file">⬇ Tải file in</button>' : ''}<button class="btn pri" type="button" data-x>Đóng</button></footer>`);
+  $('.dlg', el).style.width = 'min(900px, 100%)';
+  const stop = holdPrintSel($('.paper', el));
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; stop(); printArea(''); document.title = oldTitle; };
+  $$('[data-x]', el).forEach(b => b.onclick = () => { closeDlg(); close(); });
+  new MutationObserver((m, ob) => { if (!el.isConnected) { ob.disconnect(); close(); } }).observe(document.body, { childList: true });
+  const fb = $('#pr-file', el); if (fb) fb.onclick = () => S.downloads.save({ filename: (list.length === 1 ? list[0].so : 'phieu-thu-chi') + '.html',
+    data: new Blob([`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{margin:0}${PRINT_CSS}@page{size:${KHO_IN[kho][1]};margin:8mm}</style></head><body>${body}</body></html>`], { type: 'text/html' }) })
+    .then(r => { if (r && r.status === 'saved') toast('Đã tải file in – mở bằng trình duyệt rồi bấm In.'); }).catch(e => { if (e && e.code !== 'declined') toast('Không tải được: ' + (e.message || e.code), true); });
+}
+// In nhiều phiếu: chọn loại phiếu, khổ giấy rồi In
+function printDlg(list) {
+  list = list.filter(p => !p.huy).sort((a, b) => (a.ngay + a.so < b.ngay + b.so ? -1 : 1));
+  if (!list.length) { toast('Không có phiếu nào để in (phiếu đã hủy không in).', true); return; }
+  const nThu = list.filter(p => p.loai === 'thu').length, nChi = list.length - nThu;
+  const el = openDlg('', `<header><h2>🖨 In phiếu thu / chi</h2><button class="btn ghost sm" type="button" data-x>Đóng</button></header>
+    <div class="body">
+      <p style="margin:0">In các phiếu đang hiện theo bộ lọc của sổ quỹ (không gồm phiếu đã hủy).</p>
+      <label class="field"><span>Phiếu in</span><select id="pr-loai"><option value="">Thu và chi (${list.length})</option><option value="thu">Chỉ phiếu thu (${nThu})</option><option value="chi">Chỉ phiếu chi (${nChi})</option></select></label>
+      <label class="field"><span>Khổ giấy</span><select id="pr-kho">${Object.entries(KHO_IN).map(([k, v]) => `<option value="${k}"${k === khoIn() ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label>
+    </div>
+    <footer><button class="btn" type="button" data-x>Hủy</button><button class="btn pri" type="button" id="pr-go">🖨 In</button></footer>`);
+  $$('[data-x]', el).forEach(b => b.onclick = closeDlg);
+  $('#pr-go', el).onclick = () => {
+    const lo = $('#pr-loai', el).value, kho = $('#pr-kho', el).value;
+    const sel = lo ? list.filter(p => p.loai === lo) : list;
+    store.set('qtm.khoin', kho); closeDlg();
+    printVouchers(sel, kho);
+  };
 }
 
 // ---------- các màn hình ----------
@@ -1098,6 +1195,7 @@ function viewSoQuy() {
       <label class="field"><span>Hóa đơn (phiếu chi)</span><select id="f-hd"><option value="">Tất cả</option>${Object.entries(HD).map(([k, t]) => `<option value="${k}"${f.hd === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="f-wait"${f.wait ? ' checked' : ''}> Chờ duyệt</label>
       <label class="chk"><input type="checkbox" id="f-huy"${f.huy ? ' checked' : ''}> Hiện phiếu hủy</label>
+      <button class="btn sm" type="button" id="f-in" style="margin-bottom:4px" title="In các phiếu đang hiện theo bộ lọc (không in phiếu đã hủy)">🖨 In các phiếu</button>
       ${S.downloads ? '<button class="btn sm" type="button" id="f-csv" style="margin-bottom:4px">Tải Excel (CSV)</button>' : ''}
     </div>
     <div class="tw" style="margin-top:12px">${narrow ? `<table>
@@ -1123,6 +1221,7 @@ function bindSoQuy() {
   on('f-from', 'from'); on('f-to', 'to'); on('f-quy', 'quy'); on('f-loai', 'loai'); on('f-dm', 'dm'); on('f-hd', 'hd');
   on('f-wait', 'wait', 'change', e => e.target.checked); on('f-huy', 'huy', 'change', e => e.target.checked);
   const q = $('#f-q'); let t; if (q) q.oninput = () => { clearTimeout(t); t = setTimeout(() => { f.q = q.value; render(); const n = $('#f-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+  const pin = $('#f-in'); if (pin) pin.onclick = () => printDlg(filtered());
   const csv = $('#f-csv'); if (csv) csv.onclick = () => {
     const list = filtered(), cell = v => /[",\n;]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
     const lines = [['Ngày', 'Số phiếu', 'Loại', 'Quỹ', 'Khoản mục', 'Người nộp/nhận', 'Nhà cung cấp / đơn vị', 'MST', 'Điện thoại', 'Địa chỉ', 'Nội dung', 'Chứng từ gốc', 'Hóa đơn', 'Số HĐ', 'Ký hiệu HĐ', 'Ngày HĐ', 'Thuế GTGT', 'Thu', 'Chi', 'Trạng thái', 'Người lập', 'Lập lúc'].join(',')];
