@@ -70,14 +70,27 @@ function caiDat() {
 
 // chép dữ liệu xuất từ An Tâm claude.ai (tệp antam-import.json hoặc .json.gz: {"đường/dẫn/tài-liệu": {…}}) – chỉ chạy khi bảng còn trống
 function nhapDuLieu_() {
+  // tệp lớn được chia phần: antam-import-<đợt>-<k>of<n>.json.gz → chép đủ n phần của đợt mới nhất
   const it = folder_().searchFiles("title contains 'antam-import' and trashed = false");
-  let f = null;
-  while (it.hasNext()) { const x = it.next(); if (!f || x.getDateCreated() > f.getDateCreated()) f = x; }
-  if (!f) return 0;
+  const all = [];
+  while (it.hasNext()) all.push(it.next());
+  if (!all.length) return 0;
+  all.sort((a, b) => b.getDateCreated() - a.getDateCreated());
+  const m = /-([A-Za-z0-9]+)-(\d+)of(\d+)\.json/.exec(all[0].getName());
+  let files = [all[0]];
+  if (m) {
+    const byK = {};
+    all.forEach(x => { const q = /-([A-Za-z0-9]+)-(\d+)of(\d+)\.json/.exec(x.getName()); if (q && q[1] === m[1] && !byK[q[2]]) byK[q[2]] = x; });
+    files = [];
+    for (let k = 1; k <= Number(m[3]); k++) { if (!byK[k]) throw new Error('Thiếu phần ' + k + '/' + m[3] + ' của dữ liệu đợt ' + m[1]); files.push(byK[k]); }
+  }
   const main = sheet_('main'), lazy = sheet_('lazy');
   if (main.getLastRow() > 1 || lazy.getLastRow() > 1) return 0;
-  const blob = f.getBlob();
-  const data = JSON.parse(/\.gz$/.test(f.getName()) ? Utilities.ungzip(blob.setContentType('application/x-gzip')).getDataAsString('UTF-8') : blob.getDataAsString('UTF-8'));
+  const data = {};
+  files.forEach(f => {
+    const blob = f.getBlob();
+    Object.assign(data, JSON.parse(/\.gz$/.test(f.getName()) ? Utilities.ungzip(blob.setContentType('application/x-gzip')).getDataAsString('UTF-8') : blob.getDataAsString('UTF-8')));
+  });
   const rev = Number(PropertiesService.getScriptProperties().getProperty('rev')) || 1;
   const rows = { main: [], lazy: [] };
   Object.keys(data).sort().forEach(p => rows[LAZY.test(p) ? 'lazy' : 'main'].push(row_(p, rev, data[p])));
@@ -87,7 +100,7 @@ function nhapDuLieu_() {
     r.forEach(x => { while (x.length < w) x.push(''); });
     const sh = sheet_(k);
     if (sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
-    sh.getRange(2, 1, r.length, w).setNumberFormat('@').setValues(r);
+    for (let i = 0; i < r.length; i += 100) sh.getRange(2 + i, 1, Math.min(100, r.length - i), w).setNumberFormat('@').setValues(r.slice(i, i + 100));
   });
   return rows.main.length + rows.lazy.length;
 }

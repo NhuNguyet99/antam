@@ -6,8 +6,12 @@ const ROOT = path.join(__dirname, '..'), OUT = process.argv[3] || '/tmp';
 const FOLDER = (/const FOLDER_ID = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'out', 'Code.gs'), 'utf8')) || [])[1];
 const g = load(path.join(ROOT, 'out', 'Code.gs'), FOLDER);
 g.addFile(FOLDER, 'an-tam-page.html', fs.readFileSync(path.join(ROOT, 'out', 'an-tam-page.html')), 'text/html');
-const imp = process.argv[2] ? fs.readFileSync(process.argv[2]) : JSON.stringify({ 'khoout/index': { s: {} }, 'config/settings': { a: 1 }, 'kho/TP/anh/a1': { data: 'x'.repeat(120000) } });
-g.addFile(FOLDER, 'antam-import.json', imp, 'application/json');
+const imp = process.argv[2] && !fs.statSync(process.argv[2]).isDirectory() ? fs.readFileSync(process.argv[2]) : JSON.stringify({ 'khoout/index': { s: {} }, 'config/settings': { a: 1 }, 'kho/TP/anh/a1': { data: 'x'.repeat(120000) } });
+// một tệp, hoặc một thư mục chứa các phần antam-import-<đợt>-<k>of<n>.json.gz (thêm một tệp cũ để kiểm tra chọn đúng đợt)
+if (process.argv[2] && fs.statSync(process.argv[2]).isDirectory()) {
+  g.addFile(FOLDER, 'antam-import.json', JSON.stringify({ 'cu/x': { cu: 1 } }), 'application/json');
+  fs.readdirSync(process.argv[2]).sort().forEach(f => g.addFile(FOLDER, f, fs.readFileSync(path.join(process.argv[2], f)), 'application/gzip'));
+} else g.addFile(FOLDER, 'antam-import.json', imp, 'application/json');
 g.api.caiDat();
 console.log(g.logs.join('\n'));
 const pass = /mật khẩu\s+(\S+)/.exec(g.logs.join('\n'))[1];

@@ -22,3 +22,5 @@ Dữ liệu nằm trong Google Sheet **"An Tâm – dữ liệu"** (thư mục D
 ## Mã nguồn
 `server.gs` (máy chủ), `loader.html` (đăng nhập + kết nối dữ liệu, cùng cách gọi như kho dữ liệu claude.ai), `build.py [FOLDER_ID]` → `out/Code.gs`, `out/an-tam-page.html`.
 Chạy thử trên máy: `node test/run.js [antam-import.json] [thư mục ảnh]` (giả lập Apps Script trong `test/gas-sim.js`).
+
+Dữ liệu lớn được chia phần: `antam-import-<đợt>-<k>of<n>.json.gz` (mỗi phần < 7 MB). Máy chủ lấy đợt mới nhất và cần đủ n phần.
