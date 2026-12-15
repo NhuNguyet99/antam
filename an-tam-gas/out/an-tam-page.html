@@ -15850,6 +15850,7 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
   var frames = {}, cur = '', pageStart = Date.now();
   // bản Google Apps Script: 1 tài khoản An Tâm cho mọi phân hệ – chỉ mở các phân hệ chủ trang cho tài khoản này vào
   var ACC = null; try { if (window.ANTAM_GAS && parent.antamGas) ACC = parent.antamGas.me() || null; } catch (e) { ACC = null; }
+  if (ACC && !ACC.apps) ACC = null; // máy chủ (Code.gs) bản cũ chưa có phân hệ theo tài khoản: giữ như trước
   function allowed(k) { if (k === 'home' || !ACC) return true; var a = ACC.apps || {}; return k === 'truc' ? !!(a.kho || a.giao) : !!a[k]; }
   function accJs(k) {
     if (!ACC) return '';
