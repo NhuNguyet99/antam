@@ -13,6 +13,14 @@ const LAZY = /^(kho\/TP\/anh|giaoanh|kho\/TP\/hanhtrinh|log|errlog|apps\/[a-z]+\
 // chỉ chủ trang (quản trị) được ghi – như quy tắc trên claude.ai
 const ADMIN_WRITE = /^(apps\/kt\/(settings|auth)|apps\/quy\/(cfg|duyet))\//;
 const TOKEN_DAYS = 30;
+// phân hệ của trang An Tâm; mỗi tài khoản nhân viên được vào các phân hệ chủ trang chọn: 'nv' (nhân viên) | 'ql' (quản lý phân hệ)
+const APPS_ = ['dh', 'kho', 'giao', 'cc', 'kt', 'quy'];
+function apps_(u) {
+  if (u.role === 'admin') return APPS_.reduce((o, k) => (o[k] = 'ql', o), {});
+  const a = u.apps || {}, o = {};
+  APPS_.forEach(k => { if (a[k] === 'nv' || a[k] === 'ql' || (k === 'dh' && a[k] === 'dp')) o[k] = a[k]; });
+  return o;
+}
 
 /* ======================================================= trang */
 function doGet() {
@@ -121,7 +129,7 @@ function login(name, pass) {
   const exp = Date.now() + TOKEN_DAYS * 864e5, body = name + '|' + exp + '|' + u.salt.slice(0, 8);
   return { token: body + '|' + sign_(body), user: pub_(name, u) };
 }
-function pub_(name, u) { return { id: 'g_' + name, name: name, label: u.label || name, role: u.role }; }
+function pub_(name, u) { return { id: 'g_' + name, name: name, label: u.label || name, role: u.role, apps: apps_(u) }; }
 // kiểm tra phiên: đổi mật khẩu / xóa tài khoản là phiên cũ hết hiệu lực
 function auth_(token) {
   const p = String(token || '').split('|');
@@ -154,6 +162,7 @@ function accounts(token, q) {
     users[name] = users[name] && !q.pass ? Object.assign(users[name], { role: q.role === 'admin' ? 'admin' : 'user', label: String(q.label || name).slice(0, 60) })
       : mkUser_(name, q.pass, q.role, q.label);
     if (name === me.name) users[name].role = 'admin';
+    if (q.apps && typeof q.apps === 'object') users[name].apps = apps_({ apps: q.apps });
     saveUsers_(users);
   }
   if (q.a === 'del') {
@@ -269,7 +278,10 @@ function write_(me, ops) {
     const res = ops.map(([op, path, data, base]) => {
       try {
         if (!/^[A-Za-z0-9_\-.~:@+]+(\/[A-Za-z0-9_\-.~:@+]+)*$/.test(path) || path.split('/').length % 2) throw ce_('invalid_argument', 'Đường dẫn sai: ' + path);
-        if (ADMIN_WRITE.test(path) && me.role !== 'admin') throw ce_('permission_denied', 'Chỉ chủ trang được sửa mục này');
+        // Kế toán / Quỹ: chỉ người được vào phân hệ mới ghi; cài đặt, phân quyền, duyệt: chủ trang hoặc quản lý phân hệ
+        const mk = (/^apps\/(kt|quy)\//.exec(path) || [])[1];
+        if (mk && me.apps && !me.apps[mk]) throw ce_('permission_denied', 'Tài khoản không được vào phân hệ này');
+        if (ADMIN_WRITE.test(path) && me.role !== 'admin' && !(mk && me.apps && me.apps[mk] === 'ql')) throw ce_('permission_denied', 'Chỉ chủ trang / quản lý phân hệ được sửa mục này');
         const k = LAZY.test(path) ? 'lazy' : 'main';
         load(k);
         const sh = sheets[k], at = idx[k][path];

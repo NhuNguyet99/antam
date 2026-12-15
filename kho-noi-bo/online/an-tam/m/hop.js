@@ -72,6 +72,17 @@ async function hopKvGoi(x) {
   var APPS = { dh: ['Đóng hàng', 'hop-dh', hopAppDh], kho: ['Kho', 'hop-kho', hopAppKho], giao: ['Giao hàng', 'hop-kho', hopAppKho], cc: ['Chấm công', 'hop-cc', hopAppCc],
     kt: ['Kế toán bán hàng', 'hop-kt', hopApp_kt], quy: ['Quỹ tiền mặt', 'hop-quy', hopApp_quy] };
   var frames = {}, cur = '', pageStart = Date.now();
+  // bản Google Apps Script: 1 tài khoản An Tâm cho mọi phân hệ – chỉ mở các phân hệ chủ trang cho tài khoản này vào
+  var ACC = null; try { if (window.ANTAM_GAS && parent.antamGas) ACC = parent.antamGas.me() || null; } catch (e) { ACC = null; }
+  function allowed(k) { if (k === 'home' || !ACC) return true; var a = ACC.apps || {}; return k === 'truc' ? !!(a.kho || a.giao) : !!a[k]; }
+  function accJs(k) {
+    if (!ACC) return '';
+    var lv = (ACC.apps || {})[k] || '';
+    // phân hệ dùng tài khoản An Tâm (không đăng nhập riêng); Quản lý phân hệ = quyền chủ trang trong phân hệ đó
+    return 'window.ANTAM_ACC = ' + JSON.stringify({ name: ACC.name, label: ACC.label || ACC.name, role: ACC.role, lv: lv }).replace(/</g, '\\u003c') + ';' +
+      'window.claude = (function (c, ql) { return Object.freeze({ use: function (n) { return Promise.resolve(c.use(n)).then(function (x) { if (n !== "user" || !x) return x;' +
+      ' return Object.freeze(Object.assign({}, x, { isOwner: function () { return Promise.resolve(ql); }, canEdit: function () { return Promise.resolve(ql); } })); }); } }); })(window.claude, ' + (lv === 'ql') + ');';
+  }
   var errLog = (document.getElementById('antam-errlog') || {}).textContent || '';
   var helpers = [hopDay, hopClaude, hopKvGoi].map(String).join('\n');
   function get() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
@@ -130,13 +141,13 @@ async function hopKvGoi(x) {
     var pre = 'window.claude = parent.hopPlain ? parent.hopPlain(parent.claude) : parent.claude; window.ANTAM_HOP = true; window.ANTAM_ERRLOG = { web: "An Tâm" };' +
       'addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href^=\\"#\\"]"); if (!a || e.defaultPrevented || (a.target && a.target !== "_self")) return;' +
       ' e.preventDefault(); var h = a.getAttribute("href"); if (h.length > 1) location.hash = h; });' +
-      (a[1] === 'hop-kho' ? 'try { localStorage.setItem("mode", JSON.stringify(' + (k === 'giao' ? '"giao"' : '""') + ')); } catch (e) {}' : '');
+      (a[1] === 'hop-kho' ? 'try { localStorage.setItem("mode", JSON.stringify(' + (k === 'giao' ? '"giao"' : '""') + ')); } catch (e) {}' : '') + accJs(k);
     return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + hopTpl(a[1]) +
       js(pre) + js(errLog) + '<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>' + js(helpers + '\n(' + a[2].toString() + ')();') + '</body></html>';
   }
   function open(k) {
-    if (k !== 'home' && k !== 'truc' && !APPS[k]) k = 'home';
+    if ((k !== 'home' && k !== 'truc' && !APPS[k]) || !allowed(k)) k = 'home';
     cur = k; put(k === 'home' ? '' : k);
     pick.hidden = k !== 'home';
     var t = document.getElementById('hop-truc'); if (t) t.hidden = k !== 'truc';
@@ -242,6 +253,21 @@ async function hopKvGoi(x) {
   // bản chạy trên Google Apps Script: tài khoản đăng nhập của trang
   var gasTk = document.getElementById('hop-gas-tk');
   try { if (window.ANTAM_GAS && parent.antamGas) { gasTk.hidden = false; gasTk.onclick = function () { sideOpen(false); parent.antamGas.accounts(); }; } } catch (e) { /* bỏ qua */ }
+  if (ACC) {
+    Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { if (!allowed(b.dataset.app)) b.hidden = true; });
+    // nhóm không còn phân hệ nào: ẩn tiêu đề nhóm
+    Array.prototype.forEach.call(side.querySelectorAll('.grp'), function (g) {
+      var n = g.nextElementSibling, any = false;
+      while (n && !n.classList.contains('grp')) { if (n.dataset.app && !n.hidden) any = true; n = n.nextElementSibling; }
+      if (!any && g.textContent.indexOf('Hệ thống') < 0) g.hidden = true;
+    });
+    Array.prototype.forEach.call(pick.querySelectorAll('section'), function (sc) { if (!sc.querySelector('[data-app]:not([hidden])')) sc.hidden = true; });
+    if (!Object.keys(ACC.apps || {}).length) {
+      var w = pick.querySelector('.wrap'), msg = document.createElement('p');
+      msg.className = 'hint'; msg.textContent = 'Tài khoản ' + (ACC.label || ACC.name) + ' chưa được vào phân hệ nào – nhờ chủ trang mở quyền (thanh bên › Tài khoản đăng nhập).';
+      if (w) w.insertBefore(msg, w.firstChild);
+    }
+  }
   Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { b.onclick = function () { open(b.dataset.app); sideOpen(false); }; });
   document.body.classList.add('hop-on'); shell.hidden = false;
   open(get() || 'home');

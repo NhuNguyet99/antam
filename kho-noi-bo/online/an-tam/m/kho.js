@@ -424,6 +424,11 @@ const Backend = (() => {
   const STAFF_NV = STAFF_PERMS.filter(k => k !== 'duyet' && k !== 'taikhoan');
   const staffPerms = a => new Set(Array.isArray(a && a.perm) ? a.perm.filter(k => STAFF_PERMS.includes(k)) : a && a.admin ? STAFF_PERMS : STAFF_NV);
   const may = (me, k) => !me || staffPerms(me[1]).has(k);
+  // trang An Tâm trên Google (Apps Script): tài khoản An Tâm thay tài khoản nhân viên kho (không đăng nhập riêng);
+  // Quản lý phân hệ = mọi quyền kho, Nhân viên = như nhân viên kho; tài khoản quản lý ở An Tâm (không có mục tài khoản kho)
+  const ACC = window.ANTAM_ACC || null;
+  const ACC_ME = ACC ? ['g_' + ACC.name, { user: ACC.name, name: ACC.label || ACC.name, active: true,
+    perm: (ACC.lv === 'ql' ? STAFF_PERMS : STAFF_NV).filter(k => k !== 'taikhoan') }] : null;
   function must(me, k, what) { if (!may(me, k)) throw new ApiError(403, `Tài khoản của bạn chưa được cấp quyền ${what} – nhờ Quản lý phân quyền ở mục Tài khoản nhân viên.`); }
   const DOC_PERM = { stocktake: ['kiemke', 'lưu biên bản kiểm kê'], handover: ['bangiao', 'lưu biên bản bàn giao'], routing: ['phantuyen', 'lưu phân tuyến giao hàng'] };
   // Phiếu điều chỉnh có lý do chứa một trong các cụm này được duyệt tự động (không cần chờ Quản lý duyệt)
@@ -1391,6 +1396,7 @@ const Backend = (() => {
   // không thay được phân quyền của claude.ai.
   const tokenOf = (id, a) => `${id}.${String(a.pw || '').slice(0, 24)}`;
   function staffMe(token, accounts = Object.fromEntries(live(settings().staff_accounts))) {
+    if (ACC_ME) return ACC_ME;
     const [id] = text(token).split('.'); const a = accounts[id];
     return a && a.active !== false && a.pw && text(token) === tokenOf(id, a) ? [id, a] : null;
   }
@@ -1402,7 +1408,8 @@ const Backend = (() => {
       await mergeInto(ref.settings(), { s: { staff_accounts: { [id]: rec } } }, { s: {} });
       st.settings = deepMerge(clone(st.settings || {}), { staff_accounts: { [id]: rec } });
     };
-    if (action === 'status' && method === 'GET') return { count: Object.keys(accounts).length, me: me ? pub(...me) : null };
+    if (action === 'status' && method === 'GET') return { count: ACC_ME ? 1 : Object.keys(accounts).length, me: me ? pub(...me) : null };
+    if (ACC_ME && method !== 'GET') throw new ApiError(400, 'Tài khoản đăng nhập quản lý ở An Tâm (thanh phân hệ › Tài khoản đăng nhập).');
     if (action === 'login' && method === 'POST') {
       const user = normNick(body.user);
       const hit = Object.entries(accounts).find(([, a]) => normNick(a.user) === user && a.active !== false);
@@ -1834,7 +1841,7 @@ const Backend = (() => {
     if (res === 'admin') return adminApi(method, arg, body || {});
     if (res === 'staff') return staffApi(method, arg, body || {}, opts.token || '');
     // đã có tài khoản nhân viên: người chưa đăng nhập được coi như nhân viên thường (phiếu điều chỉnh phải chờ duyệt)
-    const hasStaff = live(settings().staff_accounts).length > 0;
+    const hasStaff = !!ACC_ME || live(settings().staff_accounts).length > 0;
     const me = hasStaff ? (staffMe(opts.token || '') || ['', {}]) : null;
     // phân quyền (khi web kho dùng tài khoản nhân viên): ghi vào kho nào cần quyền kho đó
     if (me && method !== 'GET' && q.auto !== '1' && ['vouchers', 'products', 'routes', 'plans', 'docs', 'review'].includes(res)) must(me, 'kho' + wh, 'làm việc với ' + (wh === 'TP' ? 'kho thành phẩm' : 'kho nguyên vật liệu'));
@@ -7149,6 +7156,7 @@ function showStaffLogin(msg) {
   };
 }
 function accountMenu() {
+  if (window.ANTAM_ACC) return toast('Đang dùng tài khoản An Tâm: ' + (S.account.name || S.account.user) + ' – đổi mật khẩu / quyền ở thanh phân hệ › Tài khoản đăng nhập.');
   const { root, close } = openModal({
     title: '👤 ' + (S.account.name || S.account.user),
     body: `<p class="small" style="margin-top:0">Tên đăng nhập: <b>${esc(S.account.user)}</b> · <span class="badge ${S.account.admin ? 'ok' : ''}">${esc(roleOfPerms(permsOf(S.account)))}</span></p>

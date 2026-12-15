@@ -868,8 +868,10 @@ const PERM_V = 6; // bản 5: Nhập liệu chưa được xóa khách; bản 1:
 document.head.insertAdjacentHTML('beforeend', `<style>${PERM_KEYS.map(k => `body.no-p-${k} .p-${k}`).join(',')} { display: none !important; }</style>`);
 const SESSION_DAYS = 30;
 const newSess = (id, pw) => ({ id, sig: pw.slice(0, 24), iat: Date.now(), exp: Date.now() + SESSION_DAYS * 864e5 });
-const hasAcc = () => Object.values(S.tk).some(a => a && a.active !== false);
-const authReady = () => S.tkLoaded;
+// trang An Tâm trên Google (Apps Script): dùng tài khoản An Tâm (chủ trang chọn vai trò trong Đóng hàng), không đăng nhập nick riêng
+const ACC = window.ANTAM_ACC || null;
+const hasAcc = () => !!ACC || Object.values(S.tk).some(a => a && a.active !== false);
+const authReady = () => !!ACC || S.tkLoaded;
 const needLogin = () => hasAcc() && !S.acc;
 const ROLES = [['nhap', 'Nhập liệu'], ['dp', 'Điều phối'], ['ql', 'Quản lý']];
 const roleOf = a => (ROLES.some(r => r[0] === (a && a.role)) ? a.role : 'nhap');
@@ -898,6 +900,12 @@ async function pwHash(salt, pw) {
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 120000, hash: 'SHA-256' }, key, 256));
 }
 function applyAuth() {
+  if (ACC) {
+    S.acc = { id: 'g_' + ACC.name, user: ACC.name, name: ACC.label || ACC.name, role: ACC.lv === 'ql' ? 'ql' : ACC.lv === 'dp' ? 'dp' : 'nhap', active: true };
+    S.me = S.acc.name; $('#me-name').textContent = S.me;
+    if (S.loaded.cfg && S.loaded.cust) render();
+    return;
+  }
   const ss = store('tk'), a = ss && S.tk[ss.id];
   const ok = a && a.active !== false && a.pw && ss.sig === a.pw.slice(0, 24) && ss.exp > Date.now() && num(ss.iat) >= (S.tkEp || 0);
   if (ss && S.tkLoaded && !ok) { store('tk', null); if (S.acc) toast('Phiên đăng nhập đã hết hạn hoặc tài khoản đã đổi mật khẩu / bị khóa – hãy đăng nhập lại.', true); }
@@ -959,6 +967,7 @@ async function logoutAll() {
 }
 function logout() { store('tk', null); S.acc = null; S.me = store('me') || ''; applyAuth(); render(); }
 function accMenu() {
+  if (ACC) { toast(`Đang dùng tài khoản An Tâm: ${ACC.label || ACC.name} · ${roleName(S.acc)} – đổi mật khẩu / quyền ở thanh phân hệ › Tài khoản đăng nhập.`); return; }
   const a = S.acc;
   const m = modal({
     title: a ? 'Tài khoản của bạn' : 'Chủ trang',
@@ -1159,6 +1168,7 @@ function render() {
   if (!authReady()) { main.innerHTML = '<div class="card empty"><div class="big">Đang kiểm tra tài khoản…</div></div>'; return; }
   document.body.classList.toggle('locked', needLogin());
   PERM_KEYS.forEach(k => document.body.classList.toggle('no-p-' + k, !needLogin() && !can(k)));
+  if (ACC) { document.body.classList.add('no-p-acc'); if (S.view === 'acc') S.view = 'don'; } // tài khoản quản lý ở An Tâm
   if (needLogin()) return drawLogin(main);
   if (!can(S.view)) {
     const v = VIEWS.find(can);

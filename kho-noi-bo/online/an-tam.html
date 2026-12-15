@@ -3058,8 +3058,10 @@ const PERM_V = 6; // bản 5: Nhập liệu chưa được xóa khách; bản 1:
 document.head.insertAdjacentHTML('beforeend', `<style>${PERM_KEYS.map(k => `body.no-p-${k} .p-${k}`).join(',')} { display: none !important; }</style>`);
 const SESSION_DAYS = 30;
 const newSess = (id, pw) => ({ id, sig: pw.slice(0, 24), iat: Date.now(), exp: Date.now() + SESSION_DAYS * 864e5 });
-const hasAcc = () => Object.values(S.tk).some(a => a && a.active !== false);
-const authReady = () => S.tkLoaded;
+// trang An Tâm trên Google (Apps Script): dùng tài khoản An Tâm (chủ trang chọn vai trò trong Đóng hàng), không đăng nhập nick riêng
+const ACC = window.ANTAM_ACC || null;
+const hasAcc = () => !!ACC || Object.values(S.tk).some(a => a && a.active !== false);
+const authReady = () => !!ACC || S.tkLoaded;
 const needLogin = () => hasAcc() && !S.acc;
 const ROLES = [['nhap', 'Nhập liệu'], ['dp', 'Điều phối'], ['ql', 'Quản lý']];
 const roleOf = a => (ROLES.some(r => r[0] === (a && a.role)) ? a.role : 'nhap');
@@ -3088,6 +3090,12 @@ async function pwHash(salt, pw) {
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 120000, hash: 'SHA-256' }, key, 256));
 }
 function applyAuth() {
+  if (ACC) {
+    S.acc = { id: 'g_' + ACC.name, user: ACC.name, name: ACC.label || ACC.name, role: ACC.lv === 'ql' ? 'ql' : ACC.lv === 'dp' ? 'dp' : 'nhap', active: true };
+    S.me = S.acc.name; $('#me-name').textContent = S.me;
+    if (S.loaded.cfg && S.loaded.cust) render();
+    return;
+  }
   const ss = store('tk'), a = ss && S.tk[ss.id];
   const ok = a && a.active !== false && a.pw && ss.sig === a.pw.slice(0, 24) && ss.exp > Date.now() && num(ss.iat) >= (S.tkEp || 0);
   if (ss && S.tkLoaded && !ok) { store('tk', null); if (S.acc) toast('Phiên đăng nhập đã hết hạn hoặc tài khoản đã đổi mật khẩu / bị khóa – hãy đăng nhập lại.', true); }
@@ -3149,6 +3157,7 @@ async function logoutAll() {
 }
 function logout() { store('tk', null); S.acc = null; S.me = store('me') || ''; applyAuth(); render(); }
 function accMenu() {
+  if (ACC) { toast(`Đang dùng tài khoản An Tâm: ${ACC.label || ACC.name} · ${roleName(S.acc)} – đổi mật khẩu / quyền ở thanh phân hệ › Tài khoản đăng nhập.`); return; }
   const a = S.acc;
   const m = modal({
     title: a ? 'Tài khoản của bạn' : 'Chủ trang',
@@ -3349,6 +3358,7 @@ function render() {
   if (!authReady()) { main.innerHTML = '<div class="card empty"><div class="big">Đang kiểm tra tài khoản…</div></div>'; return; }
   document.body.classList.toggle('locked', needLogin());
   PERM_KEYS.forEach(k => document.body.classList.toggle('no-p-' + k, !needLogin() && !can(k)));
+  if (ACC) { document.body.classList.add('no-p-acc'); if (S.view === 'acc') S.view = 'don'; } // tài khoản quản lý ở An Tâm
   if (needLogin()) return drawLogin(main);
   if (!can(S.view)) {
     const v = VIEWS.find(can);
@@ -5883,6 +5893,11 @@ const Backend = (() => {
   const STAFF_NV = STAFF_PERMS.filter(k => k !== 'duyet' && k !== 'taikhoan');
   const staffPerms = a => new Set(Array.isArray(a && a.perm) ? a.perm.filter(k => STAFF_PERMS.includes(k)) : a && a.admin ? STAFF_PERMS : STAFF_NV);
   const may = (me, k) => !me || staffPerms(me[1]).has(k);
+  // trang An Tâm trên Google (Apps Script): tài khoản An Tâm thay tài khoản nhân viên kho (không đăng nhập riêng);
+  // Quản lý phân hệ = mọi quyền kho, Nhân viên = như nhân viên kho; tài khoản quản lý ở An Tâm (không có mục tài khoản kho)
+  const ACC = window.ANTAM_ACC || null;
+  const ACC_ME = ACC ? ['g_' + ACC.name, { user: ACC.name, name: ACC.label || ACC.name, active: true,
+    perm: (ACC.lv === 'ql' ? STAFF_PERMS : STAFF_NV).filter(k => k !== 'taikhoan') }] : null;
   function must(me, k, what) { if (!may(me, k)) throw new ApiError(403, `Tài khoản của bạn chưa được cấp quyền ${what} – nhờ Quản lý phân quyền ở mục Tài khoản nhân viên.`); }
   const DOC_PERM = { stocktake: ['kiemke', 'lưu biên bản kiểm kê'], handover: ['bangiao', 'lưu biên bản bàn giao'], routing: ['phantuyen', 'lưu phân tuyến giao hàng'] };
   // Phiếu điều chỉnh có lý do chứa một trong các cụm này được duyệt tự động (không cần chờ Quản lý duyệt)
@@ -6850,6 +6865,7 @@ const Backend = (() => {
   // không thay được phân quyền của claude.ai.
   const tokenOf = (id, a) => `${id}.${String(a.pw || '').slice(0, 24)}`;
   function staffMe(token, accounts = Object.fromEntries(live(settings().staff_accounts))) {
+    if (ACC_ME) return ACC_ME;
     const [id] = text(token).split('.'); const a = accounts[id];
     return a && a.active !== false && a.pw && text(token) === tokenOf(id, a) ? [id, a] : null;
   }
@@ -6861,7 +6877,8 @@ const Backend = (() => {
       await mergeInto(ref.settings(), { s: { staff_accounts: { [id]: rec } } }, { s: {} });
       st.settings = deepMerge(clone(st.settings || {}), { staff_accounts: { [id]: rec } });
     };
-    if (action === 'status' && method === 'GET') return { count: Object.keys(accounts).length, me: me ? pub(...me) : null };
+    if (action === 'status' && method === 'GET') return { count: ACC_ME ? 1 : Object.keys(accounts).length, me: me ? pub(...me) : null };
+    if (ACC_ME && method !== 'GET') throw new ApiError(400, 'Tài khoản đăng nhập quản lý ở An Tâm (thanh phân hệ › Tài khoản đăng nhập).');
     if (action === 'login' && method === 'POST') {
       const user = normNick(body.user);
       const hit = Object.entries(accounts).find(([, a]) => normNick(a.user) === user && a.active !== false);
@@ -7293,7 +7310,7 @@ const Backend = (() => {
     if (res === 'admin') return adminApi(method, arg, body || {});
     if (res === 'staff') return staffApi(method, arg, body || {}, opts.token || '');
     // đã có tài khoản nhân viên: người chưa đăng nhập được coi như nhân viên thường (phiếu điều chỉnh phải chờ duyệt)
-    const hasStaff = live(settings().staff_accounts).length > 0;
+    const hasStaff = !!ACC_ME || live(settings().staff_accounts).length > 0;
     const me = hasStaff ? (staffMe(opts.token || '') || ['', {}]) : null;
     // phân quyền (khi web kho dùng tài khoản nhân viên): ghi vào kho nào cần quyền kho đó
     if (me && method !== 'GET' && q.auto !== '1' && ['vouchers', 'products', 'routes', 'plans', 'docs', 'review'].includes(res)) must(me, 'kho' + wh, 'làm việc với ' + (wh === 'TP' ? 'kho thành phẩm' : 'kho nguyên vật liệu'));
@@ -12608,6 +12625,7 @@ function showStaffLogin(msg) {
   };
 }
 function accountMenu() {
+  if (window.ANTAM_ACC) return toast('Đang dùng tài khoản An Tâm: ' + (S.account.name || S.account.user) + ' – đổi mật khẩu / quyền ở thanh phân hệ › Tài khoản đăng nhập.');
   const { root, close } = openModal({
     title: '👤 ' + (S.account.name || S.account.user),
     body: `<p class="small" style="margin-top:0">Tên đăng nhập: <b>${esc(S.account.user)}</b> · <span class="badge ${S.account.admin ? 'ok' : ''}">${esc(roleOfPerms(permsOf(S.account)))}</span></p>
@@ -13282,10 +13300,13 @@ window.NICK_GATE = {"site": "ktbh", "title": "Kế toán bán hàng An Tâm", "s
     const s = sess.get(), a = s && G.acc[s.id];
     return a && a.active !== false && a.pw && s.sig === a.pw.slice(0, 24) && s.exp > Date.now() && (s.iat || 0) >= (G.ep || 0) ? Object.assign({ id: s.id }, a) : null;
   }
+  // trang An Tâm trên Google (Apps Script): đã đăng nhập bằng tài khoản An Tâm – không đăng nhập nick riêng
+  const ACC = window.ANTAM_ACC || null;
   function apply() {
+    if (ACC) G.loaded = true;
     if (!G.loaded) { drawGate(); return; }
-    const me = current();
-    if (sess.get() && !me) sess.set(null);
+    const me = ACC ? { id: 'g_' + ACC.name, user: ACC.name, name: ACC.label || ACC.name } : current();
+    if (!ACC && sess.get() && !me) sess.set(null);
     G.me = me;
     window.ANTAM_NICK = me ? { id: me.id, user: me.user, name: me.name || me.user } : G.owner ? { id: 'owner', user: '', name: 'Chủ trang' } : null;
     const open = !!(me || G.owner);
@@ -13327,6 +13348,7 @@ window.NICK_GATE = {"site": "ktbh", "title": "Kế toán bán hàng An Tâm", "s
     if (!host) { host = $('#ng-fixed') || Object.assign(document.createElement('div'), { id: 'ng-fixed' }); if (!host.parentNode) document.body.appendChild(host); }
     const who = window.ANTAM_NICK;
     host.innerHTML = who ? `<button type="button" class="ng-me" title="Tài khoản đăng nhập">👤 ${esc(who.name)}</button>` : '';
+    if (ACC) { const b0 = $('.ng-me', host); if (b0) { b0.title = 'Tài khoản An Tâm (đổi ở thanh phân hệ › Tài khoản đăng nhập)'; b0.style.cursor = 'default'; } return; }
     const b = $('.ng-me', host); if (b) b.onclick = openPanel;
   }
 
@@ -14732,10 +14754,13 @@ window.NICK_GATE = {"site": "qtm", "title": "Quỹ tiền mặt An Tâm", "slot"
     const s = sess.get(), a = s && G.acc[s.id];
     return a && a.active !== false && a.pw && s.sig === a.pw.slice(0, 24) && s.exp > Date.now() && (s.iat || 0) >= (G.ep || 0) ? Object.assign({ id: s.id }, a) : null;
   }
+  // trang An Tâm trên Google (Apps Script): đã đăng nhập bằng tài khoản An Tâm – không đăng nhập nick riêng
+  const ACC = window.ANTAM_ACC || null;
   function apply() {
+    if (ACC) G.loaded = true;
     if (!G.loaded) { drawGate(); return; }
-    const me = current();
-    if (sess.get() && !me) sess.set(null);
+    const me = ACC ? { id: 'g_' + ACC.name, user: ACC.name, name: ACC.label || ACC.name } : current();
+    if (!ACC && sess.get() && !me) sess.set(null);
     G.me = me;
     window.ANTAM_NICK = me ? { id: me.id, user: me.user, name: me.name || me.user } : G.owner ? { id: 'owner', user: '', name: 'Chủ trang' } : null;
     const open = !!(me || G.owner);
@@ -14777,6 +14802,7 @@ window.NICK_GATE = {"site": "qtm", "title": "Quỹ tiền mặt An Tâm", "slot"
     if (!host) { host = $('#ng-fixed') || Object.assign(document.createElement('div'), { id: 'ng-fixed' }); if (!host.parentNode) document.body.appendChild(host); }
     const who = window.ANTAM_NICK;
     host.innerHTML = who ? `<button type="button" class="ng-me" title="Tài khoản đăng nhập">👤 ${esc(who.name)}</button>` : '';
+    if (ACC) { const b0 = $('.ng-me', host); if (b0) { b0.title = 'Tài khoản An Tâm (đổi ở thanh phân hệ › Tài khoản đăng nhập)'; b0.style.cursor = 'default'; } return; }
     const b = $('.ng-me', host); if (b) b.onclick = openPanel;
   }
 
@@ -15822,6 +15848,17 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
   var APPS = { dh: ['Đóng hàng', 'hop-dh', hopAppDh], kho: ['Kho', 'hop-kho', hopAppKho], giao: ['Giao hàng', 'hop-kho', hopAppKho], cc: ['Chấm công', 'hop-cc', hopAppCc],
     kt: ['Kế toán bán hàng', 'hop-kt', hopApp_kt], quy: ['Quỹ tiền mặt', 'hop-quy', hopApp_quy] };
   var frames = {}, cur = '', pageStart = Date.now();
+  // bản Google Apps Script: 1 tài khoản An Tâm cho mọi phân hệ – chỉ mở các phân hệ chủ trang cho tài khoản này vào
+  var ACC = null; try { if (window.ANTAM_GAS && parent.antamGas) ACC = parent.antamGas.me() || null; } catch (e) { ACC = null; }
+  function allowed(k) { if (k === 'home' || !ACC) return true; var a = ACC.apps || {}; return k === 'truc' ? !!(a.kho || a.giao) : !!a[k]; }
+  function accJs(k) {
+    if (!ACC) return '';
+    var lv = (ACC.apps || {})[k] || '';
+    // phân hệ dùng tài khoản An Tâm (không đăng nhập riêng); Quản lý phân hệ = quyền chủ trang trong phân hệ đó
+    return 'window.ANTAM_ACC = ' + JSON.stringify({ name: ACC.name, label: ACC.label || ACC.name, role: ACC.role, lv: lv }).replace(/</g, '\\u003c') + ';' +
+      'window.claude = (function (c, ql) { return Object.freeze({ use: function (n) { return Promise.resolve(c.use(n)).then(function (x) { if (n !== "user" || !x) return x;' +
+      ' return Object.freeze(Object.assign({}, x, { isOwner: function () { return Promise.resolve(ql); }, canEdit: function () { return Promise.resolve(ql); } })); }); } }); })(window.claude, ' + (lv === 'ql') + ');';
+  }
   var errLog = (document.getElementById('antam-errlog') || {}).textContent || '';
   var helpers = [hopDay, hopClaude, hopKvGoi].map(String).join('\n');
   function get() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
@@ -15880,13 +15917,13 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
     var pre = 'window.claude = parent.hopPlain ? parent.hopPlain(parent.claude) : parent.claude; window.ANTAM_HOP = true; window.ANTAM_ERRLOG = { web: "An Tâm" };' +
       'addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href^=\\"#\\"]"); if (!a || e.defaultPrevented || (a.target && a.target !== "_self")) return;' +
       ' e.preventDefault(); var h = a.getAttribute("href"); if (h.length > 1) location.hash = h; });' +
-      (a[1] === 'hop-kho' ? 'try { localStorage.setItem("mode", JSON.stringify(' + (k === 'giao' ? '"giao"' : '""') + ')); } catch (e) {}' : '');
+      (a[1] === 'hop-kho' ? 'try { localStorage.setItem("mode", JSON.stringify(' + (k === 'giao' ? '"giao"' : '""') + ')); } catch (e) {}' : '') + accJs(k);
     return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + hopTpl(a[1]) +
       js(pre) + js(errLog) + '<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>' + js(helpers + '\n(' + a[2].toString() + ')();') + '</body></html>';
   }
   function open(k) {
-    if (k !== 'home' && k !== 'truc' && !APPS[k]) k = 'home';
+    if ((k !== 'home' && k !== 'truc' && !APPS[k]) || !allowed(k)) k = 'home';
     cur = k; put(k === 'home' ? '' : k);
     pick.hidden = k !== 'home';
     var t = document.getElementById('hop-truc'); if (t) t.hidden = k !== 'truc';
@@ -15992,6 +16029,21 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
   // bản chạy trên Google Apps Script: tài khoản đăng nhập của trang
   var gasTk = document.getElementById('hop-gas-tk');
   try { if (window.ANTAM_GAS && parent.antamGas) { gasTk.hidden = false; gasTk.onclick = function () { sideOpen(false); parent.antamGas.accounts(); }; } } catch (e) { /* bỏ qua */ }
+  if (ACC) {
+    Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { if (!allowed(b.dataset.app)) b.hidden = true; });
+    // nhóm không còn phân hệ nào: ẩn tiêu đề nhóm
+    Array.prototype.forEach.call(side.querySelectorAll('.grp'), function (g) {
+      var n = g.nextElementSibling, any = false;
+      while (n && !n.classList.contains('grp')) { if (n.dataset.app && !n.hidden) any = true; n = n.nextElementSibling; }
+      if (!any && g.textContent.indexOf('Hệ thống') < 0) g.hidden = true;
+    });
+    Array.prototype.forEach.call(pick.querySelectorAll('section'), function (sc) { if (!sc.querySelector('[data-app]:not([hidden])')) sc.hidden = true; });
+    if (!Object.keys(ACC.apps || {}).length) {
+      var w = pick.querySelector('.wrap'), msg = document.createElement('p');
+      msg.className = 'hint'; msg.textContent = 'Tài khoản ' + (ACC.label || ACC.name) + ' chưa được vào phân hệ nào – nhờ chủ trang mở quyền (thanh bên › Tài khoản đăng nhập).';
+      if (w) w.insertBefore(msg, w.firstChild);
+    }
+  }
   Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { b.onclick = function () { open(b.dataset.app); sideOpen(false); }; });
   document.body.classList.add('hop-on'); shell.hidden = false;
   open(get() || 'home');

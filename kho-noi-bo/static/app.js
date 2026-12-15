@@ -3921,6 +3921,7 @@ function showStaffLogin(msg) {
   };
 }
 function accountMenu() {
+  if (window.ANTAM_ACC) return toast('Đang dùng tài khoản An Tâm: ' + (S.account.name || S.account.user) + ' – đổi mật khẩu / quyền ở thanh phân hệ › Tài khoản đăng nhập.');
   const { root, close } = openModal({
     title: '👤 ' + (S.account.name || S.account.user),
     body: `<p class="small" style="margin-top:0">Tên đăng nhập: <b>${esc(S.account.user)}</b> · <span class="badge ${S.account.admin ? 'ok' : ''}">${esc(roleOfPerms(permsOf(S.account)))}</span></p>

@@ -27,6 +27,8 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
 #tk .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
 #tk .row > * { flex: 1 1 130px; }
 #tk .row > button { flex: 0 0 auto; }
+#tk-apps label { margin: 0; font-size: 13px; }
+#tk-apps select { font-size: 14px; padding: 6px; }
 #tk .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 </style></head><body>
 <div id="wait"><b>AN TÂM</b>Đang mở…</div>
@@ -45,10 +47,12 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
   <div class="row"><input id="tk-old" type="password" placeholder="Mật khẩu cũ"><input id="tk-new" type="password" placeholder="Mật khẩu mới"><button type="button" id="tk-pw">Đổi</button></div>
   <div id="tk-adm" hidden>
     <h3>Tài khoản trong trang</h3>
-    <table><thead><tr><th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Quyền</th><th></th></tr></thead><tbody id="tk-list"></tbody></table>
+    <table><thead><tr><th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Quyền · phân hệ được vào</th><th></th></tr></thead><tbody id="tk-list"></tbody></table>
     <h3>Thêm / sửa tài khoản</h3>
     <div class="row"><input id="tk-n" placeholder="Tên đăng nhập (không dấu)"><input id="tk-l" placeholder="Tên hiển thị"><input id="tk-p" type="password" placeholder="Mật khẩu (để trống: giữ nguyên)">
       <select id="tk-r"><option value="user">Nhân viên</option><option value="admin">Chủ trang</option></select><button type="button" class="pri" id="tk-add">Lưu</button></div>
+    <p style="margin:12px 0 4px;color:var(--muted);font-size:14px">Phân hệ được vào (chủ trang vào tất cả; <b>Quản lý</b>: cài đặt, duyệt, phân quyền trong phân hệ):</p>
+    <div class="row" id="tk-apps"></div>
   </div>
   <div class="err" id="tk-err"></div>
   <p style="margin-top:16px"><button type="button" id="tk-out">Đăng xuất</button></p>
@@ -350,15 +354,35 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
   addEventListener('beforeunload', function (e) { if (queue.length || sending) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ====================================== tài khoản (mở từ thanh phân hệ › Tài khoản đăng nhập) */
+  var APPN = [['dh', 'Đóng hàng'], ['kho', 'Kho'], ['giao', 'Giao hàng'], ['cc', 'Chấm công'], ['kt', 'Kế toán bán hàng'], ['quy', 'Quỹ tiền mặt']];
+  function appsBox() {
+    var box = $('tk-apps'); if (box.firstChild) return;
+    APPN.forEach(function (a) {
+      var l = document.createElement('label'), sel = document.createElement('select');
+      sel.id = 'tk-a-' + a[0];
+      (a[0] === 'dh' ? [['', 'Không vào'], ['nv', 'Nhập liệu'], ['dp', 'Điều phối'], ['ql', 'Quản lý']] : [['', 'Không vào'], ['nv', 'Nhân viên'], ['ql', 'Quản lý']]).forEach(function (o) { var x = document.createElement('option'); x.value = o[0]; x.textContent = o[1]; sel.appendChild(x); });
+      l.appendChild(document.createTextNode(a[1])); l.appendChild(sel); box.appendChild(l);
+    });
+    $('tk-r').onchange = appsLock;
+  }
+  function appsLock() { var ad = $('tk-r').value === 'admin'; APPN.forEach(function (a) { var x = $('tk-a-' + a[0]); x.disabled = ad; if (ad) x.value = 'ql'; }); }
+  function appsSet(o) { appsBox(); APPN.forEach(function (a) { $('tk-a-' + a[0]).value = (o || {})[a[0]] || ''; }); appsLock(); }
+  function appsGet() { var o = {}; APPN.forEach(function (a) { var v = $('tk-a-' + a[0]).value; if (v) o[a[0]] = v; }); return o; }
+  function appsText(u) {
+    if (u.role === 'admin') return 'Chủ trang (tất cả)';
+    var t = APPN.filter(function (a) { return (u.apps || {})[a[0]]; }).map(function (a) { return a[1] + (u.apps[a[0]] === 'ql' ? ' (QL)' : u.apps[a[0]] === 'dp' ? ' (ĐP)' : ''); });
+    return t.length ? t.join(', ') : 'Chưa được vào phân hệ nào';
+  }
   function fillAcc(list) {
+    appsBox();
     accCache = {}; list.forEach(function (u) { accCache[u.name] = u; });
     var tb = $('tk-list'); tb.innerHTML = '';
     list.forEach(function (u) {
       var tr = document.createElement('tr');
-      [u.name, u.label, u.role === 'admin' ? 'Chủ trang' : 'Nhân viên'].forEach(function (t) { var td = document.createElement('td'); td.textContent = t; tr.appendChild(td); });
+      [u.name, u.label, appsText(u)].forEach(function (t) { var td = document.createElement('td'); td.textContent = t; tr.appendChild(td); });
       var td = document.createElement('td'), ed = document.createElement('button'), del = document.createElement('button');
       ed.type = del.type = 'button'; ed.textContent = 'Sửa'; del.textContent = 'Xóa';
-      ed.onclick = function () { $('tk-n').value = u.name; $('tk-l').value = u.label; $('tk-r').value = u.role; $('tk-p').value = ''; $('tk-p').focus(); };
+      ed.onclick = function () { $('tk-n').value = u.name; $('tk-l').value = u.label; $('tk-r').value = u.role; appsSet(u.apps); $('tk-p').value = ''; $('tk-p').focus(); };
       del.onclick = function () { if (confirm('Xóa tài khoản ' + u.name + '?')) accDo({ a: 'del', name: u.name }); };
       td.appendChild(ed); td.appendChild(document.createTextNode(' ')); td.appendChild(del); tr.appendChild(td); tb.appendChild(tr);
     });
@@ -372,7 +396,7 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
     me: function () { return me; },
     accounts: function () {
       $('tk').hidden = false; $('tk-err').textContent = '';
-      $('tk-me').textContent = 'Đang đăng nhập: ' + (me.label || me.name) + ' (' + me.name + ') · ' + (me.role === 'admin' ? 'Chủ trang' : 'Nhân viên');
+      $('tk-me').textContent = 'Đang đăng nhập: ' + (me.label || me.name) + ' (' + me.name + ') · ' + appsText(me);
       $('tk-adm').hidden = me.role !== 'admin';
       if (me.role === 'admin') call('accounts', token, { a: 'list' }).then(fillAcc, function () {});
     }
@@ -381,8 +405,8 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
   $('tk-pw').onclick = function () { accDo({ a: 'pass', old: $('tk-old').value, pass: $('tk-new').value }).then(function (r) { if (r) { bar('Đã đổi mật khẩu – đăng nhập lại.', 4000); relogin(); $('tk').hidden = true; } }); };
   $('tk-add').onclick = function () {
     var n = $('tk-n').value.trim();
-    accDo({ a: 'add', edit: !!accCache[n.toLowerCase()], name: n, label: $('tk-l').value.trim() || n, pass: $('tk-p').value, role: $('tk-r').value })
-      .then(function (r) { if (r) { $('tk-n').value = $('tk-l').value = $('tk-p').value = ''; } });
+    accDo({ a: 'add', edit: !!accCache[n.toLowerCase()], name: n, label: $('tk-l').value.trim() || n, pass: $('tk-p').value, role: $('tk-r').value, apps: appsGet() })
+      .then(function (r) { if (r) { $('tk-n').value = $('tk-l').value = $('tk-p').value = ''; appsSet({}); } });
   };
   $('tk-out').onclick = function () { $('tk').hidden = true; relogin(); $('lerr').textContent = ''; };
 

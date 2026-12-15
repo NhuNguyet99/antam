@@ -31,10 +31,13 @@ window.NICK_GATE = {"site": "ktbh", "title": "Kế toán bán hàng An Tâm", "s
     const s = sess.get(), a = s && G.acc[s.id];
     return a && a.active !== false && a.pw && s.sig === a.pw.slice(0, 24) && s.exp > Date.now() && (s.iat || 0) >= (G.ep || 0) ? Object.assign({ id: s.id }, a) : null;
   }
+  // trang An Tâm trên Google (Apps Script): đã đăng nhập bằng tài khoản An Tâm – không đăng nhập nick riêng
+  const ACC = window.ANTAM_ACC || null;
   function apply() {
+    if (ACC) G.loaded = true;
     if (!G.loaded) { drawGate(); return; }
-    const me = current();
-    if (sess.get() && !me) sess.set(null);
+    const me = ACC ? { id: 'g_' + ACC.name, user: ACC.name, name: ACC.label || ACC.name } : current();
+    if (!ACC && sess.get() && !me) sess.set(null);
     G.me = me;
     window.ANTAM_NICK = me ? { id: me.id, user: me.user, name: me.name || me.user } : G.owner ? { id: 'owner', user: '', name: 'Chủ trang' } : null;
     const open = !!(me || G.owner);
@@ -76,6 +79,7 @@ window.NICK_GATE = {"site": "ktbh", "title": "Kế toán bán hàng An Tâm", "s
     if (!host) { host = $('#ng-fixed') || Object.assign(document.createElement('div'), { id: 'ng-fixed' }); if (!host.parentNode) document.body.appendChild(host); }
     const who = window.ANTAM_NICK;
     host.innerHTML = who ? `<button type="button" class="ng-me" title="Tài khoản đăng nhập">👤 ${esc(who.name)}</button>` : '';
+    if (ACC) { const b0 = $('.ng-me', host); if (b0) { b0.title = 'Tài khoản An Tâm (đổi ở thanh phân hệ › Tài khoản đăng nhập)'; b0.style.cursor = 'default'; } return; }
     const b = $('.ng-me', host); if (b) b.onclick = openPanel;
   }
 
