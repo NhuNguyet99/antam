@@ -114,11 +114,14 @@ function nhapDuLieu_() {
 }
 
 /* ======================================================= tài khoản đăng nhập */
-function users_() { return JSON.parse(PropertiesService.getScriptProperties().getProperty('users') || '{}'); }
+// lượt hỏi thay đổi (poll) đọc mọi thuộc tính 1 lần (nhanh, ít tốn hạn mức)
+let PM_ = null;
+const pv_ = k => (PM_ ? PM_[k] : PropertiesService.getScriptProperties().getProperty(k));
+function users_() { return JSON.parse(pv_('users') || '{}'); }
 function saveUsers_(u) { PropertiesService.getScriptProperties().setProperty('users', JSON.stringify(u)); }
 function hash_(salt, pass) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pass, Utilities.Charset.UTF_8)); }
 function mkUser_(name, pass, role, label) { const salt = Utilities.getUuid(); return { salt, h: hash_(salt, pass), role: role === 'admin' ? 'admin' : 'user', label: String(label || name).slice(0, 60) }; }
-function sign_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, PropertiesService.getScriptProperties().getProperty('secret'))); }
+function sign_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, pv_('secret'))); }
 function cleanName_(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ''); }
 
 function login(name, pass) {
@@ -194,7 +197,9 @@ function rows_(k) {
   const sh = sheet_(k), n = sh.getLastRow() - 1;
   return n > 0 ? sh.getRange(2, 1, n, sh.getLastColumn()).getValues() : [];
 }
-const rev_ = () => Number(PropertiesService.getScriptProperties().getProperty('rev')) || 1;
+const rev_ = () => Number(pv_('rev')) || 1;
+// báo phiên bản mới cho các lượt hỏi đang chờ (bộ nhớ đệm, đọc rất nhanh)
+const revPing_ = rev => { try { CacheService.getScriptCache().put('rev', String(rev), 21600); } catch (e) { /* bỏ qua */ } };
 
 // mở trang lần đầu: tài liệu thường (không gồm ảnh / hành trình / nhật ký), trả từng phần ~3 MB; next = dòng tiếp theo (0: hết)
 function boot(token, from) {
@@ -207,7 +212,7 @@ function boot(token, from) {
   }
   return JSON.stringify({ rev, db: dbId_(), docs, me, next: i < rows.length ? i : 0 });
 }
-const dbId_ = () => { const P = PropertiesService.getScriptProperties(); return P.getProperty('sheet') + ':' + (P.getProperty('gen') || '0'); };
+const dbId_ = () => pv_('sheet') + ':' + (pv_('gen') || '0');
 
 // CHỈ dùng trước khi chính thức chuyển sang trang này: xóa dữ liệu trong bảng, chép lại từ tệp antam-import.json mới nhất
 // (mọi máy đang mở tự tải lại). Tài khoản đăng nhập giữ nguyên.
@@ -223,7 +228,7 @@ function matKhauMoi() {
 function nhapLai() {
   ['main', 'lazy'].forEach(k => { const sh = sheet_(k); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getMaxColumns()).clearContent(); });
   const P = PropertiesService.getScriptProperties();
-  P.setProperty('gen', String(Date.now())); P.setProperty('rev', String(rev_() + 1));
+  P.setProperty('gen', String(Date.now())); P.setProperty('rev', String(rev_() + 1)); revPing_(rev_());
   console.log('Đã chép lại ' + nhapDuLieu_() + ' tài liệu từ antam-import.json mới nhất.');
 }
 
@@ -309,17 +314,32 @@ function write_(me, ops) {
     });
     P.setProperty('rev', String(rev));
     SpreadsheetApp.flush();
+    revPing_(rev);
     return JSON.stringify({ rev, res });
   } finally { lock.releaseLock(); }
 }
 function ce_(code, msg) { const e = new Error(msg); e.code = code; return e; }
 
 // thay đổi từ người khác kể từ phiên bản `since`: {rev, ch:{đường dẫn: nội dung|null}, lazy:[đường dẫn]}
-function poll(token, since) {
+// wait > 0: chưa có gì mới thì giữ lượt hỏi tới `wait` ms, có người ghi là trả về ngay (các máy thấy thay đổi sau ~1 giây)
+function poll(token, since, wait) {
+  PM_ = PropertiesService.getScriptProperties().getProperties();
+  try { return poll_(token, Number(since) || 0, Math.min(Number(wait) || 0, 20000)); } finally { PM_ = null; }
+}
+function poll_(token, since, wait) {
   auth_(token);
-  const rev = rev_();
-  if (rev <= since) return JSON.stringify({ rev, db: dbId_() });
-  const out = { rev, db: dbId_(), ch: {}, lazy: [] };
+  let rev = rev_();
+  if (rev <= since && wait > 0) {
+    const C = CacheService.getScriptCache(), end = Date.now() + wait;
+    while (Date.now() < end) {
+      Utilities.sleep(300);
+      if ((Number(C.get('rev')) || 0) > since) break;
+    }
+    PM_ = PropertiesService.getScriptProperties().getProperties();
+    rev = rev_();
+  }
+  if (rev <= since) return JSON.stringify({ rev, db: dbId_(), lp: 1 });
+  const out = { rev, db: dbId_(), lp: 1, ch: {}, lazy: [] };
   ['main', 'lazy'].forEach(k => {
     const sh = sheet_(k), n = sh.getLastRow() - 1;
     if (n <= 0) return;

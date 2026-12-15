@@ -45,11 +45,11 @@ function makeGas() {
   const G = {
     console: { log: (...a) => logs.push(a.join(' ')), warn: () => {}, error: (...a) => logs.push('ERR ' + a.join(' ')) },
     JSON, Math, Date, Object, Array, String, Number, Error, RegExp, Promise, Proxy,
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { if (String(v).length > 9216) throw new Error('Thuộc tính quá lớn ' + k); props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), getProperties: () => Object.assign({}, props), setProperty: (k, v) => { if (String(v).length > 9216) throw new Error('Thuộc tính quá lớn ' + k); props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => (cache[k] && cache[k].exp > Date.now() ? cache[k].v : null), put: (k, v, t) => { cache[k] = { v: String(v), exp: Date.now() + (t || 600) * 1000 }; }, remove: k => { delete cache[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
-      getUuid: () => crypto.randomUUID(), sleep() {},
+      getUuid: () => crypto.randomUUID(), sleep(ms) { if (G.__onSleep) G.__onSleep(ms); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(ms || 0, 50)); },
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => bytes(crypto.createHash(alg).update(String(s), 'utf8').digest()),
       computeHmacSha256Signature: (s, k) => bytes(crypto.createHmac('sha256', String(k)).update(String(s), 'utf8').digest()),
@@ -71,6 +71,9 @@ function load(codePath, folderId) {
   const ctx = vm.createContext(g.G);
   vm.runInContext(fs.readFileSync(codePath, 'utf8').replace(/__FOLDER_ID__/g, folderId) + '\n;this.__api = { doGet, page, caiDat, nhapLai, login, whoami, accounts, boot, lazyGet, lazyList, write, poll, lease, tool, dongBo };', ctx);
   g.api = ctx.__api;
+  // trang thử trong trình duyệt gọi đồng bộ: không giữ lượt hỏi (trừ khi bật g.longPoll)
+  const poll0 = g.api.poll; g.api.poll = (t, s, w) => poll0(t, s, g.longPoll ? w : 0);
+  g.onSleep = f => { g.G.__onSleep = f; };
   return g;
 }
 module.exports = { load };

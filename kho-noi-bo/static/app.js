@@ -118,20 +118,20 @@ function gasSoon() {
   if (!GAS_HERE || !gasStart.on) return;
   clearTimeout(gasSoon.t);
   // đang đồng bộ dở: đợi lượt đó xong rồi đẩy tiếp ngay (không chờ lượt 8 giây sau)
-  gasSoon.t = setTimeout(() => (gasSync.busy ? gasSoon() : gasSync(false).then(gasStatus)), 800);
+  gasSoon.t = setTimeout(() => (gasSync.busy ? gasSoon() : gasSync(false).then(gasStatus)), 300);
 }
 function gasStart() {
   if (!GAS_HERE || gasStart.on) return;
   gasStart.on = true;
   gasSync(false).then(gasStatus);
-  setInterval(() => gasSync(false).then(gasStatus), 8000); // kết quả giao trên web Google về An Tâm trong ~8–16 giây
+  setInterval(() => gasSync(false).then(gasStatus), 3000); // kết quả giao trên web Google về An Tâm trong vài giây
 }
 function gasStatus() {
   const el = $('#gas-st'); if (!el) return;
   const L = gasSync.last;
   el.className = 'small ' + (L && L.err && !L.wait ? 'neg' : 'muted');
   el.textContent = !L ? 'Chưa đồng bộ lần nào trong lúc mở trang.' : L.err ? L.err
-    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ liên tục (8 giây một lần) và ngay khi có thay đổi.`;
+    : `Đồng bộ lúc ${new Date(L.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${L.total ? ` · đã nhận ${L.total} kết quả từ lúc mở trang` : ''} – tự đồng bộ liên tục (3 giây một lần) và ngay khi có thay đổi.`;
 }
 async function drawGas() {
   const box = $('#g-gas'); if (!box) return;
@@ -680,7 +680,7 @@ let pendTimer = null; const pendLast = {}; // số phiếu chờ duyệt lần t
 async function refreshPend() {
   const n = $('#nav-duyet-n'); if (!n) return;
   if (!S.account || !can('duyet') || !S.meta) { n.hidden = true; return; }
-  if (!pendTimer && ONLINE) pendTimer = setInterval(refreshPend, 30000);
+  if (!pendTimer && ONLINE) pendTimer = setInterval(refreshPend, 10000);
   const r = await api('GET', '/pending').catch(() => null); if (!r) return;
   n.textContent = r.count; n.hidden = !r.count;
   const wh = S.wh, before = pendLast[wh];

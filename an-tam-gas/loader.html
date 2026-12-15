@@ -204,12 +204,16 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
     };
   }
   // thay đổi của người khác
-  var pollT = 0, polling = false;
+  var pollT = 0, polling = false, pollAgain = false, pollErr = 0;
   function pollNow(force) {
+    if (polling && force) pollAgain = true;
     if (polling || !token) return;
     polling = true; clearTimeout(pollT);
-    call('poll', token, force ? 0 : rev).then(function (s) {
+    var t0 = Date.now(), lp = false;
+    // trang đang xem: hỏi kiểu "chờ" – máy chủ trả về ngay khi có người ghi (thấy thay đổi của máy khác sau ~1 giây)
+    call('poll', token, force ? 0 : rev, document.hidden || force ? 0 : 15000).then(function (s) {
       var r = JSON.parse(s), ch = false;
+      lp = !!r.lp; pollErr = 0;
       if (r.db && dbId && r.db !== dbId) { idb('del').then(function () { location.reload(); }); return; }
       if (r.ch) Object.keys(r.ch).forEach(function (p) {
         if (pending[p]) return; // đang chờ lưu: giữ bản trên máy
@@ -222,9 +226,11 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
       if (force) Object.keys(lazyCache).forEach(function (p) { if (!pending[p]) delete lazyCache[p]; });
       rev = Math.max(rev, r.rev);
       if (ch || force) notify();
-    }, function (e) { if (e.code === 'auth') relogin(); }).then(function () {
+    }, function (e) { pollErr++; if (e.code === 'auth') relogin(); }).then(function () {
       polling = false;
-      pollT = setTimeout(pollNow, document.hidden ? 30000 : 6000);
+      if (pollAgain) { pollAgain = false; return pollNow(true); }
+      // máy chủ cũ (chưa hỏi kiểu chờ được): 2 giây/lần; lỗi mạng: thưa dần; tab ẩn: 15 giây
+      pollT = setTimeout(pollNow, document.hidden ? 15000 : pollErr ? Math.min(30000, 2000 * pollErr) : lp ? 150 : 2000);
     });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pollNow(); });
@@ -344,7 +350,7 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
       document.body.appendChild(f);
       $('wait').hidden = true;
       setInterval(function () { try { var t = f.contentDocument && f.contentDocument.title; if (t && document.title !== t) document.title = t; } catch (e) { /* bỏ qua */ } }, 1500);
-      pollT = setTimeout(pollNow, 6000);
+      pollT = setTimeout(pollNow, 1000);
     }, function (e) {
       if (e.code === 'auth') return relogin();
       $('wait').innerHTML = '<b>AN TÂM</b>Không mở được: ' + e.message.replace(/[<&]/g, '') + '<br><br><button onclick="location.reload()">Thử lại</button>';
