@@ -443,7 +443,7 @@ async function mtRun_(store, rev0) {
   const settle = async () => {
     for (let round = 0; round < 400 && Date.now() - t0 < 270000; round++) {
       let a0;
-      do { a0 = act; for (let i = 0; i < 20000; i++) await null; } while (act !== a0);
+      do { a0 = act; for (let i = 0; i < 100000; i++) await null; } while (act !== a0);
       if (!timers.length) return;
       timers.sort((a, b) => a.at - b.at || a.id - b.id);
       const t = timers.shift(); now = Math.max(now, t.at); act++;
@@ -591,8 +591,15 @@ async function mtRun_(store, rev0) {
   const hopAppKho = factory(env);
   hopAppKho();
   await settle();
+  // chờ 1 lượt đồng bộ chạy trọn trong lần này (lượt đang chạy dở thì __bgSync trả kết quả cũ → chờ rồi gọi lại)
   let sy = null;
-  if (win.__bgSync) { sy = await win.__bgSync(false); await settle(); } else logs.push('đồng bộ nền chưa khởi động');
+  for (let k = 0; k < 60 && Date.now() - t0 < 240000; k++) {
+    const t1 = Date.now();
+    if (win.__bgSync) { sy = await win.__bgSync(false); if (sy && ((sy.at || 0) >= t1 || (sy.err && k > 3))) break; }
+    await settle();
+  }
+  if (!win.__bgSync) logs.push('đồng bộ nền chưa khởi động');
+  await settle();
   const st = (win.__antamBg || {});
   /* ---- ghi dữ liệu thay đổi */
   let conflicts = 0, revOut = rev_();
@@ -605,7 +612,7 @@ async function mtRun_(store, rev0) {
   try { inMod = DriveApp.getFileById((store['config/gas'] || {}).inFile).getLastUpdated().toISOString(); } catch (e) { inMod = '?'; }
   P.setProperty('mt', JSON.stringify({ rev: conflicts ? 0 : revOut, inMod, at: Date.now(), n: queue.length, out: pushed, s: Math.round((Date.now() - t0) / 1000) }));
   C.remove('mt-run');
-  const res = { ghi: queue.length, docs: Object.keys(touched).slice(0, 12), antamOut: pushed, trungLap: conflicts, giay: Math.round((Date.now() - t0) / 1000), loi: (sy && sy.err) || st.err || '', ghiChu: logs.slice(0, 15) };
+  const res = { nhan: (sy && sy.n) || 0, gui: (sy && sy.pushed) || 0, ghi: queue.length, docs: Object.keys(touched).slice(0, 12), antamOut: pushed, trungLap: conflicts, giay: Math.round((Date.now() - t0) / 1000), loi: (sy && sy.err) || st.err || '', ghiChu: logs.slice(0, 15) };
   console.log('Máy trực: ' + JSON.stringify(res));
   return res;
 }
