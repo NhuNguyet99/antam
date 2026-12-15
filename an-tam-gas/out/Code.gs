@@ -5,7 +5,7 @@
    Cài đặt: xem HUONG-DAN.md (dán tệp này vào Apps Script › chạy caiDat 1 lần › Triển khai › Ứng dụng web:
    Thực thi dưới dạng Tôi, Ai có quyền truy cập: Bất kỳ ai). Đăng nhập bằng tài khoản tạo trong trang (không dùng tài khoản Google). */
 
-const FOLDER_ID = '1FykNngJglz6Sl4Suvc25EI_ZfF-_dx_j';      // thư mục Drive "An Tâm (Apps Script)"
+const FOLDER_ID = '__FOLDER_ID__';      // thư mục Drive "An Tâm (Apps Script)"
 const TZ = 'Asia/Ho_Chi_Minh';
 const CHUNK = 40000;                     // ký tự mỗi ô (giới hạn ô Google Sheets 50 000)
 // tài liệu nặng (ảnh, hành trình GPS, nhật ký lỗi): không nạp sẵn lúc mở trang, đọc khi cần
@@ -251,8 +251,8 @@ function merge_(t, p) {
 }
 
 // ghi: ops = [[set|update|delete, path, data]] theo thứ tự; trả {rev, res:[{ok}|{err, code}]}
-function write(token, ops) {
-  const me = auth_(token);
+function write(token, ops) { return write_(auth_(token), ops); }
+function write_(me, ops) {
   ops = typeof ops === 'string' ? JSON.parse(ops) : ops;
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
@@ -266,7 +266,7 @@ function write(token, ops) {
       sheets[k] = sh; idx[k] = {};
       if (n > 0) sh.getRange(2, 1, n, 1).getValues().forEach((r, i) => { idx[k][String(r[0]).slice(1)] = i + 2; });
     };
-    const res = ops.map(([op, path, data]) => {
+    const res = ops.map(([op, path, data, base]) => {
       try {
         if (!/^[A-Za-z0-9_\-.~:@+]+(\/[A-Za-z0-9_\-.~:@+]+)*$/.test(path) || path.split('/').length % 2) throw ce_('invalid_argument', 'Đường dẫn sai: ' + path);
         if (ADMIN_WRITE.test(path) && me.role !== 'admin') throw ce_('permission_denied', 'Chỉ chủ trang được sửa mục này');
@@ -274,7 +274,12 @@ function write(token, ops) {
         load(k);
         const sh = sheets[k], at = idx[k][path];
         let cur = null;
-        if (at) cur = parse_(sh.getRange(at, 1, 1, sh.getLastColumn()).getValues()[0]);
+        if (at) {
+          const rr = sh.getRange(at, 1, 1, sh.getLastColumn()).getValues()[0];
+          // máy trực: tài liệu đã có người khác sửa sau lúc đọc → không ghi đè (lượt sau làm lại)
+          if (base && op !== 'update' && Number(rr[1]) > base) throw ce_('conflict', 'Tài liệu vừa đổi: ' + path);
+          cur = parse_(rr);
+        }
         let next;
         if (op === 'set') next = data;
         else if (op === 'update') { if (cur == null) throw ce_('invalid_argument', 'Tài liệu chưa có: ' + path); next = merge_(cur, data || {}); }
@@ -318,8 +323,8 @@ function poll(token, since) {
 }
 
 // khóa ngắn (acquire / release của kho dữ liệu claude.ai)
-function lease(token, path, holder, ttlMs, release) {
-  auth_(token);
+function lease(token, path, holder, ttlMs, release) { auth_(token); return lease_(path, holder, ttlMs, release); }
+function lease_(path, holder, ttlMs, release) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const c = CacheService.getScriptCache(), k = 'lease:' + path, cur = c.get(k);
@@ -331,8 +336,8 @@ function lease(token, path, holder, ttlMs, release) {
 }
 
 /* ======================================================= Google Drive / Lịch (thay kết nối claude.ai) */
-function tool(token, server, name, args) {
-  auth_(token);
+function tool(token, server, name, args) { auth_(token); return tool_(server, name, args); }
+function tool_(server, name, args) {
   args = args || {};
   if (server === 'Google Calendar' && name === 'create_event') return calEvent_(args);
   if (server !== 'Google Drive') throw ce_('tool_error', 'Không hỗ trợ ' + server);
@@ -377,6 +382,258 @@ function calEvent_(a) {
   } else ev = cal.createEvent(a.summary || '', st, en, opt);
   try { ev.removeAllReminders(); ev.addPopupReminder(0); } catch (e) { /* bỏ qua */ }
   return { id: ev.getId() };
+}
+
+/* ======================================================= Máy trực trên máy chủ (không cần mở trang)
+   Mỗi 5 phút (trình kích hoạt theo giờ, cài bằng hàm caiDongBo): nếu dữ liệu An Tâm hoặc giao-in.json đổi (hoặc đã 30 phút),
+   chạy chính phần "đồng bộ nền" của web Kho (mã lấy từ an-tam-page.html mới nhất) trên máy chủ:
+   đơn Đóng hàng → bảng Phân tuyến → antam-out (web Giao hàng Google); kết quả giao, ảnh, vị trí, hành trình ← giao-in.json. */
+const MT_ME = { id: 'g_maytruc', name: 'maytruc', label: 'Máy trực (máy chủ)', role: 'user' };
+
+// chạy 1 lần: cài trình kích hoạt mỗi 5 phút rồi đồng bộ ngay
+function caiDongBo() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dongBo').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('dongBo').timeBased().everyMinutes(5).create();
+  console.log('Đã cài đồng bộ máy chủ mỗi 5 phút.');
+  dongBo(true);
+}
+function tatDongBo() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dongBo').forEach(t => ScriptApp.deleteTrigger(t));
+  console.log('Đã tắt đồng bộ máy chủ.');
+}
+
+function dongBo(force) {
+  force = force === true;
+  const P = PropertiesService.getScriptProperties(), C = CacheService.getScriptCache();
+  if (!force && C.get('mt-run')) return;
+  const main = rows_('main'), store = {};
+  main.forEach(r => { const p = String(r[0]).slice(1); if (p && r[2]) store[p] = parse_(r); });
+  const gas = store['config/gas'] || {};
+  if (!gas.folder || !gas.inFile) { console.log('config/gas chưa có thư mục Giao hàng – bỏ qua'); return; }
+  let inMod = '';
+  try { inMod = DriveApp.getFileById(gas.inFile).getLastUpdated().toISOString(); } catch (e) { inMod = '?'; }
+  const rev = rev_(), last = JSON.parse(P.getProperty('mt') || '{}');
+  if (!force && last.rev === rev && last.inMod === inMod && Date.now() - (last.at || 0) < 30 * 60000) return;
+  C.put('mt-run', '1', 300);
+  // Apps Script chạy hết các promise trước khi kết thúc lượt; kết quả in ra nhật ký thực thi
+  return mtRun_(store, rev).catch(e => { C.remove('mt-run'); console.error('Máy trực lỗi: ' + (e && e.stack || e)); return { err: String(e && e.message || e) }; });
+}
+
+async function mtRun_(store, rev0) {
+  const P = PropertiesService.getScriptProperties(), C = CacheService.getScriptCache();
+  const t0 = Date.now(), logs = [];
+  const clone = o => (o === undefined || o === null ? o : JSON.parse(JSON.stringify(o)));
+  /* ---- hàng đợi hẹn giờ (máy chủ không có setTimeout): chạy theo thứ tự giờ ảo */
+  let now = Date.now(), seq = 0, act = 0;
+  const timers = [];
+  const setT = (fn, ms) => { const id = ++seq; if (typeof fn === 'function' && (ms || 0) <= 60000) timers.push({ id, at: now + (ms || 0), fn }); return id; };
+  const clrT = id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); };
+  const settle = async () => {
+    for (let round = 0; round < 400 && Date.now() - t0 < 270000; round++) {
+      let a0;
+      do { a0 = act; for (let i = 0; i < 20000; i++) await null; } while (act !== a0);
+      if (!timers.length) return;
+      timers.sort((a, b) => a.at - b.at || a.id - b.id);
+      const t = timers.shift(); now = Math.max(now, t.at); act++;
+      try { t.fn(); } catch (e) { logs.push('timer: ' + e.message); }
+    }
+  };
+  /* ---- kho dữ liệu (như loader.html, đọc / ghi thẳng bảng tính) */
+  const lazyIdx = {};
+  rows_lazyIdx_(lazyIdx);
+  const lazyCache = {}, queue = [], subs = new Set(), touched = {};
+  const err = (code, m) => { const e = new Error(m || code); e.code = code; return e; };
+  const lazyGet = p => {
+    if (!(p in lazyCache)) {
+      const at = lazyIdx[p];
+      lazyCache[p] = at ? parse_(sheet_('lazy').getRange(at, 1, 1, sheet_('lazy').getLastColumn()).getValues()[0]) : null;
+    }
+    return clone(lazyCache[p]);
+  };
+  const snap = (p, v) => ({ id: p.split('/').pop(), exists: v !== undefined && v !== null, ref: { path: p }, data: () => clone(v === null ? undefined : v) });
+  let notifyT = 0;
+  const notify = () => { clrT(notifyT); notifyT = setT(() => subs.forEach(f => { try { f(); } catch (e) { /* bỏ qua */ } }), 0); };
+  const enq = (op, p, data) => { act++; touched[p] = 1; queue.push([op, p, clone(data), rev0]); };
+  function doc(p) {
+    const lazy = LAZY.test(p);
+    return {
+      id: p.split('/').pop(), path: p,
+      get: () => { act++; return Promise.resolve(snap(p, lazy ? lazyGet(p) : store[p])); },
+      set: v => { if (lazy) lazyCache[p] = clone(v); else store[p] = clone(v); enq('set', p, v); notify(); return Promise.resolve(); },
+      update: v => {
+        const cur = lazy ? lazyGet(p) : store[p];
+        if (cur == null) return Promise.reject(err('not_found', 'Tài liệu chưa có: ' + p));
+        const nx = merge_(clone(cur), clone(v));
+        if (lazy) lazyCache[p] = nx; else store[p] = nx;
+        enq('update', p, v); notify(); return Promise.resolve();
+      },
+      delete: () => { if (lazy) lazyCache[p] = null; else delete store[p]; enq('delete', p); notify(); return Promise.resolve(); },
+      acquire: o => Promise.resolve(lease_(p, String((o || {}).holder || 'mt'), (o || {}).ttlMs || 3000, false)),
+      release: o => Promise.resolve(lease_(p, String((o || {}).holder || 'mt'), 0, true)),
+      onSnapshot: (fn, efn) => {
+        let last = '';
+        const f = () => { const v = lazy ? lazyGet(p) : store[p], j = JSON.stringify(v) || '~'; if (j === last) return; last = j; fn(snap(p, v)); };
+        subs.add(f); setT(f, 0); return () => subs.delete(f);
+      },
+    };
+  }
+  function coll(p, q) {
+    q = q || { w: [] };
+    const lazy = LAZY.test(p + '/x'), pre = p + '/';
+    const run = () => {
+      act++;
+      const keys = lazy ? Object.keys(lazyIdx).concat(Object.keys(lazyCache)) : Object.keys(store);
+      let ds = Array.from(new Set(keys)).filter(k => k.indexOf(pre) === 0 && k.slice(pre.length).indexOf('/') < 0)
+        .map(k => snap(k, lazy ? lazyGet(k) : store[k])).filter(d => d.exists);
+      q.w.forEach(w => { ds = ds.filter(d => cmp_((d.data() || {})[w[0]], w[1], w[2])); });
+      if (q.o) ds.sort((a, b) => { const x = (a.data() || {})[q.o[0]], y = (b.data() || {})[q.o[0]]; return (x < y ? -1 : x > y ? 1 : 0) * (q.o[1] === 'desc' ? -1 : 1); });
+      else ds.sort((a, b) => (a.id < b.id ? -1 : 1));
+      if (q.l) ds = ds.slice(0, q.l);
+      return { docs: ds, size: ds.length, empty: !ds.length, forEach: f => ds.forEach(f), docChanges: () => [] };
+    };
+    const ext = o => coll(p, Object.assign({}, q, o));
+    return {
+      id: p.split('/').pop(), path: p, get: () => Promise.resolve(run()),
+      where: (f, op, v) => ext({ w: q.w.concat([[f, op, v]]) }), orderBy: (f, d) => ext({ o: [f, d || 'asc'] }), limit: n => ext({ l: n }),
+      doc: id => doc(pre + (id || Math.random().toString(36).slice(2, 12))),
+      add: v => { const d = doc(pre + Math.random().toString(36).slice(2, 12)); return d.set(v).then(() => d); },
+      onSnapshot: (fn, efn) => {
+        let last = '';
+        const f = () => { const r = run(), j = JSON.stringify(r.docs.map(d => [d.id, d.data()])); if (j === last) return; last = j; fn(r); };
+        subs.add(f); setT(f, 0); return () => subs.delete(f);
+      },
+    };
+  }
+  /* ---- Google Drive (antam-out: chỉ tạo tệp khi nội dung khác lần trước; không bỏ tệp nào ngoài tệp vừa tạo trong lượt này) */
+  const made = {}, sum = s => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8));
+  let pushed = 0, pulled = '';
+  const mcp = {
+    callTool: (server, name, args) => {
+      act++;
+      try {
+        args = clone(args || {});
+        if (server === 'Google Drive' && name === 'create_file' && /^antam-out-/.test(args.title || '')) {
+          let j = {}; try { j = JSON.parse(args.textContent || '{}'); } catch (e) { /* bỏ qua */ }
+          delete j.at;
+          const h = sum(JSON.stringify(j)), lastOut = JSON.parse(P.getProperty('mt-out') || '{}');
+          if (lastOut.h === h && lastOut.id) return Promise.resolve({ payload: { id: lastOut.id, title: lastOut.title } });
+          const r = tool_(server, name, args);
+          made[r.id] = 1; pushed++;
+          P.setProperty('mt-out', JSON.stringify({ h, id: r.id, title: r.title }));
+          return Promise.resolve({ payload: r });
+        }
+        if (server === 'Google Drive' && name === 'trash_file') { if (made[args.fileId]) tool_(server, name, args); return Promise.resolve({ payload: {} }); }
+        if (name === 'download_file_content') pulled = pulled || 'x';
+        return Promise.resolve({ payload: tool_(server, name, args) });
+      } catch (e) { return Promise.reject(err('tool_error', e.message)); }
+    },
+  };
+  mcp.server = s => Promise.resolve(new Proxy({}, { get: (t, n) => a => mcp.callTool(s, n, a).then(r => r.payload) }));
+  const user = {
+    id: () => Promise.resolve(MT_ME.id), me: () => Promise.resolve({ id: MT_ME.id, name: MT_ME.label }),
+    isOwner: () => Promise.resolve(false), canEdit: () => Promise.resolve(false), can: () => Promise.resolve(true),
+    profiles: ids => Promise.resolve(Object.fromEntries((ids || []).map(i => [i, { id: i, name: String(i).replace(/^g_/, '') }]))),
+    search: () => Promise.resolve([]),
+  };
+  const caps = { db: { doc, collection: coll }, user, mcp, permissions: { state: () => Promise.resolve('granted'), request: () => Promise.resolve({}), manage: () => Promise.resolve() } };
+  const claude = Object.freeze({ use: n => Promise.resolve(caps[n] || null) });
+  /* ---- môi trường "trình duyệt" tối thiểu cho mã trang */
+  const el = () => new Proxy(function () {}, {
+    get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'style' || k === 'dataset' || k === 'classList' ? el()
+      : k === 'children' || k === 'childNodes' ? [] : k === 'textContent' || k === 'innerHTML' || k === 'value' ? '' : el(),
+    set: () => true, apply: () => undefined,
+  });
+  const mem = {}, storage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }, clear: () => {} };
+  const document = {
+    head: null, body: el(), documentElement: el(), hidden: true, visibilityState: 'hidden', title: '', cookie: '',
+    getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], getElementsByTagName: () => [], getElementsByClassName: () => [],
+    createElement: () => el(), createTextNode: () => el(), createDocumentFragment: () => el(), addEventListener() {}, removeEventListener() {},
+  };
+  const win = {
+    ANTAM_ONLINE: true, ANTAM_HOP: true, ANTAM_BG: true, ANTAM_GAS: true, ANTAM_MT: true,
+    claude, document, localStorage: storage, sessionStorage: storage, location: { hash: '', href: 'https://maytruc/', search: '', pathname: '/', reload() {}, replace() {} },
+    navigator: { userAgent: 'AnTam-MayTruc', onLine: true, language: 'vi' }, history: { replaceState() {}, pushState() {} }, screen: { width: 1280, height: 800 },
+    innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1,
+    setTimeout: setT, clearTimeout: clrT, setInterval: () => ++seq, clearInterval: () => {}, requestAnimationFrame: f => setT(f, 16), cancelAnimationFrame: clrT,
+    queueMicrotask: f => Promise.resolve().then(f), addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, alert() {}, confirm: () => false, prompt: () => null,
+    matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }), getComputedStyle: () => el(), scrollTo() {}, print() {}, open: () => null, focus() {},
+    btoa: s => Utilities.base64Encode(Utilities.newBlob(String(s)).getBytes()),
+    TextEncoder: function () { this.encode = s => Uint8Array.from(Utilities.newBlob(String(s)).getBytes(), x => x & 255); },
+    performance: { now: () => Date.now() - t0 }, console: { log() {}, info() {}, debug() {}, warn: (...a) => logs.push('warn: ' + a.map(String).join(' ').slice(0, 300)), error: (...a) => logs.push('error: ' + a.map(String).join(' ').slice(0, 300)) },
+    crypto: { getRandomValues: a => { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); return a; }, randomUUID: () => Utilities.getUuid() },
+    structuredClone: clone,
+  };
+  // atob trả chuỗi byte (mỗi ký tự 1 byte) như trình duyệt
+  win.atob = s => Utilities.base64Decode(String(s).replace(/\s/g, '')).map(x => String.fromCharCode(x & 255)).join('');
+  win.TextDecoder = function () { this.decode = u => Utilities.newBlob(Array.from(u || [], x => (x > 127 ? x - 256 : x))).getDataAsString('UTF-8'); };
+  win.URLSearchParams = mtUSP_();
+  win.window = win.self = win.globalThis = win.parent = win.top = win;
+  const env = new Proxy(win, {
+    has: (t, k) => typeof k === 'string' && k !== 'undefined',
+    get: (t, k) => (k in t ? t[k] : k in globalThis_() ? globalThis_()[k] : undefined),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  /* ---- mã đồng bộ nền của web Kho, lấy từ trang An Tâm mới nhất */
+  const src = mtSource_();
+  const factory = new Function('env', 'with (env) { ' + src + '\n return hopAppKho; }');
+  const hopAppKho = factory(env);
+  hopAppKho();
+  await settle();
+  let sy = null;
+  if (win.__bgSync) { sy = await win.__bgSync(false); await settle(); } else logs.push('đồng bộ nền chưa khởi động');
+  const st = (win.__antamBg || {});
+  /* ---- ghi dữ liệu thay đổi */
+  let conflicts = 0, revOut = rev_();
+  for (let i = 0; i < queue.length; i += 50) {
+    const part = queue.slice(i, i + 50), r = JSON.parse(write_(MT_ME, part));
+    revOut = r.rev;
+    r.res.forEach((x, k) => { if (x.err) { if (x.code === 'conflict') conflicts++; else logs.push('ghi ' + part[k][1] + ': ' + x.err); } });
+  }
+  let inMod = '';
+  try { inMod = DriveApp.getFileById((store['config/gas'] || {}).inFile).getLastUpdated().toISOString(); } catch (e) { inMod = '?'; }
+  P.setProperty('mt', JSON.stringify({ rev: conflicts ? 0 : revOut, inMod, at: Date.now(), n: queue.length, out: pushed, s: Math.round((Date.now() - t0) / 1000) }));
+  C.remove('mt-run');
+  const res = { ghi: queue.length, docs: Object.keys(touched).slice(0, 12), antamOut: pushed, trungLap: conflicts, giay: Math.round((Date.now() - t0) / 1000), loi: (sy && sy.err) || st.err || '', ghiChu: logs.slice(0, 15) };
+  console.log('Máy trực: ' + JSON.stringify(res));
+  return res;
+}
+// URLSearchParams tối thiểu (máy chủ Apps Script không có)
+function mtUSP_() {
+  const dec = x => decodeURIComponent(String(x).replace(/\+/g, ' ')), enc = x => encodeURIComponent(String(x)).replace(/%20/g, '+');
+  return class {
+    constructor(q) {
+      this.l = [];
+      if (typeof q === 'string') q.replace(/^\?/, '').split('&').filter(Boolean).forEach(kv => { const i = kv.indexOf('='); this.l.push(i < 0 ? [dec(kv), ''] : [dec(kv.slice(0, i)), dec(kv.slice(i + 1))]); });
+      else if (q && typeof q[Symbol.iterator] === 'function') Array.from(q).forEach(([k, v]) => this.l.push([String(k), String(v)]));
+      else if (q && typeof q === 'object') Object.keys(q).forEach(k => this.l.push([k, String(q[k])]));
+    }
+    get(k) { const x = this.l.find(e => e[0] === k); return x ? x[1] : null; }
+    getAll(k) { return this.l.filter(e => e[0] === k).map(e => e[1]); }
+    has(k) { return this.l.some(e => e[0] === k); }
+    set(k, v) { this.delete(k); this.l.push([k, String(v)]); }
+    append(k, v) { this.l.push([k, String(v)]); }
+    delete(k) { this.l = this.l.filter(e => e[0] !== k); }
+    forEach(f) { this.l.forEach(e => f(e[1], e[0], this)); }
+    entries() { return this.l.map(e => e.slice())[Symbol.iterator](); }
+    keys() { return this.l.map(e => e[0])[Symbol.iterator](); }
+    values() { return this.l.map(e => e[1])[Symbol.iterator](); }
+    [Symbol.iterator]() { return this.entries(); }
+    toString() { return this.l.map(e => enc(e[0]) + '=' + enc(e[1])).join('&'); }
+  };
+}
+function globalThis_() { return globalThis; }
+function rows_lazyIdx_(idx) {
+  const sh = sheet_('lazy'), n = sh.getLastRow() - 1;
+  if (n > 0) sh.getRange(2, 1, n, 2).getValues().forEach((r, i) => { const p = String(r[0]).slice(1); if (p) idx[p] = i + 2; });
+}
+// mã phân hệ Kho (hopAppKho) trong an-tam-page.html mới nhất
+function mtSource_() {
+  const s = page(0).s, a = s.indexOf('\nfunction hopAppKho() {');
+  if (a < 0) throw new Error('Không thấy mã web Kho trong an-tam-page.html');
+  let b = s.indexOf('\nfunction hopApp', a + 10);
+  const c = s.indexOf('</script>', a);
+  if (b < 0 || (c >= 0 && c < b)) b = c;
+  return s.slice(a, b);
 }
 
 // trang đăng nhập + kết nối dữ liệu (tạo từ loader.html)

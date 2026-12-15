@@ -69,7 +69,7 @@ function load(codePath, folderId) {
   const g = makeGas();
   g.files[folderId] = { name: 'An Tâm (Apps Script)', data: Buffer.from(''), mime: 'folder', parent: 'root', mod: 0, created: 0 };
   const ctx = vm.createContext(g.G);
-  vm.runInContext(fs.readFileSync(codePath, 'utf8').replace(/__FOLDER_ID__/g, folderId) + '\n;this.__api = { doGet, page, caiDat, nhapLai, login, whoami, accounts, boot, lazyGet, lazyList, write, poll, lease, tool };', ctx);
+  vm.runInContext(fs.readFileSync(codePath, 'utf8').replace(/__FOLDER_ID__/g, folderId) + '\n;this.__api = { doGet, page, caiDat, nhapLai, login, whoami, accounts, boot, lazyGet, lazyList, write, poll, lease, tool, dongBo };', ctx);
   g.api = ctx.__api;
   return g;
 }
