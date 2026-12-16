@@ -507,6 +507,29 @@ HOP_JS = r"""
     }).then(function () { if (n) console.log('Đã chép ' + n + ' ảnh giao hàng cũ vào An Tâm'); }, function (e) { console.warn('chép ảnh cũ', e); });
   }
   setTimeout(anhCu, 15000);
+  // có bản An Tâm mới (tệp an-tam-page.html mới trên Drive): báo để tải lại – máy để mở lâu không chạy mã cũ mãi
+  var banN = 0, banBao = false;
+  function banMoi() {
+    var run = null;
+    try { run = window.ANTAM_GAS && parent.google && parent.google.script && parent.google.script.run; } catch (e) { run = null; }
+    if (!run || banBao) return;
+    run.withSuccessHandler(function (r) {
+      var n = (r && r.n) || 0;
+      if (!n) return;
+      if (!banN) { banN = n; return; }
+      if (n === banN || banBao) return;
+      banBao = true;
+      var b = document.createElement('div');
+      b.id = 'ban-moi';
+      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#1d4ed8;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font:600 15px system-ui,sans-serif;display:flex;gap:10px;align-items:center;max-width:calc(100vw - 32px)';
+      b.innerHTML = '<span>Có bản An Tâm mới – lưu việc đang làm rồi tải lại</span><button type="button" style="font:inherit;padding:6px 12px;border:0;border-radius:8px;background:#fff;color:#1d4ed8;cursor:pointer">Tải lại</button>';
+      b.querySelector('button').onclick = function () { try { parent.location.reload(); } catch (e) { location.reload(); } };
+      document.body.appendChild(b);
+    }).withFailureHandler(function () {}).page(0, 1);
+  }
+  setTimeout(banMoi, 3000);
+  setInterval(banMoi, 5 * 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) banMoi(); });
 })();
 """
 
