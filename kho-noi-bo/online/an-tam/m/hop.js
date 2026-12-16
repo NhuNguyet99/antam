@@ -139,7 +139,7 @@ async function hopKvGoi(x) {
   function frameDoc(k) {
     var a = APPS[k];
     // link "#…" trong khung: đổi hash của chính khung (không để trình duyệt mở lại cả trang An Tâm trong khung)
-    var pre = 'window.claude = parent.hopPlain ? parent.hopPlain(parent.claude) : parent.claude; window.ANTAM_HOP = true; window.ANTAM_ERRLOG = { web: "An Tâm" };' +
+    var pre = 'window.claude = parent.hopPlain ? parent.hopPlain(parent.claude) : parent.claude; window.ANTAM_HOP = true; window.ANTAM_GAS = !!parent.ANTAM_GAS; window.ANTAM_ERRLOG = { web: "An Tâm" };' +
       'addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href^=\\"#\\"]"); if (!a || e.defaultPrevented || (a.target && a.target !== "_self")) return;' +
       ' e.preventDefault(); var h = a.getAttribute("href"); if (h.length > 1) location.hash = h; });' +
       (a[1] === 'hop-kho' ? 'try { localStorage.setItem("mode", JSON.stringify(' + (k === 'giao' ? '"giao"' : '""') + ')); } catch (e) {}' : '') + accJs(k);
@@ -272,4 +272,31 @@ async function hopKvGoi(x) {
   Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { b.onclick = function () { open(b.dataset.app); sideOpen(false); }; });
   document.body.classList.add('hop-on'); shell.hidden = false;
   open(get() || 'home');
+  // ảnh giao hàng cũ (kho ảnh trang claude.ai, mã "a:<mã>") đã chép thành tệp antam-anh-cu-*.json trong thư mục Apps Script:
+  // máy của chủ trang tự nhập 1 lần vào dữ liệu An Tâm (kho/TP/anh/c<mã>), các trang tự đọc ảnh theo mã cũ
+  var ANH_CU = ['1ZlJQfxb2HdVHJVXlCTQr81gHyCQQpUxk', '1EbU8guW7SlFxV9UFHoZl9Go45FBjhKqd', '1tUIMVCNBNs9xMV6_qz1QeZ01OimZ6uSF', '1BS7U-gK9UDlg5KkyQIsh5pWrTWWvEBHt', '11yL7hlnMHvNsS01P3jWsj5f7-yGUtBWQ'];
+  function anhCu() {
+    if (!window.ANTAM_GAS || !ACC || ACC.role !== 'admin' || !window.claude) return;
+    var db, mcp, n = 0;
+    Promise.all([window.claude.use('db'), window.claude.use('mcp')]).then(function (x) {
+      db = x[0]; mcp = x[1]; if (!db || !mcp) return;
+      return db.doc('config/anhcu').get().then(function (s) {
+        var done = ((s.exists && s.data()) || {}).done || [];
+        return ANH_CU.filter(function (f) { return done.indexOf(f) < 0; }).reduce(function (p, f) {
+          return p.then(function () {
+            return mcp.callTool('Google Drive', 'download_file_content', { fileId: f }).then(function (r) {
+              var m = JSON.parse(atob(String((r && r.payload && r.payload.content) || ''))) || {};
+              return Object.keys(m).reduce(function (q, k) {
+                return q.then(function () {
+                  if (!/^c[0-9a-f]{32}$/.test(k) || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(String(m[k]))) return;
+                  n++; return db.doc('kho/TP/anh/' + k).set({ data: m[k], at: new Date().toISOString(), from: 'claude.ai' });
+                });
+              }, Promise.resolve());
+            }).then(function () { done.push(f); return db.doc('config/anhcu').set({ done: done, at: new Date().toISOString(), n: n }); });
+          });
+        }, Promise.resolve());
+      });
+    }).then(function () { if (n) console.log('Đã chép ' + n + ' ảnh giao hàng cũ vào An Tâm'); }, function (e) { console.warn('chép ảnh cũ', e); });
+  }
+  setTimeout(anhCu, 15000);
 })();

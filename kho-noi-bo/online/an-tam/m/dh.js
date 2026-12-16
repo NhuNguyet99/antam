@@ -770,14 +770,17 @@ function ghGroups(list) {
 const ghImg = {};
 function ghRefUrl(r) {
   r = String(r || '');
-  if (/^a:[0-9a-f]{32}$/.test(r)) return '/_blob/' + r.slice(2);
-  const m = /^d:([A-Za-z0-9_-]{4,64})$/.exec(r);
+  // bản Apps Script: ảnh cũ "a:<mã>" đã chép vào kho/TP/anh/c<mã>
+  if (/^a:[0-9a-f]{32}$/.test(r) && !window.ANTAM_GAS) return '/_blob/' + r.slice(2);
+  const m = /^a:[0-9a-f]{32}$/.test(r) ? [r, 'c' + r.slice(2)] : /^d:([A-Za-z0-9_-]{4,64})$/.exec(r);
   if (!m || !S.db) return '';
   if (!(r in ghImg)) {
     ghImg[r] = '';
     S.db.doc('kho/TP/anh/' + m[1]).get().then(sn => {
       const u = String(((sn.exists && sn.data()) || {}).data || '');
       ghImg[r] = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u) ? u : null;
+      // chưa có ảnh (đang chép về): thử lại sau 20 giây, tối đa 15 lần
+      if (!ghImg[r]) { const n = (ghImg['#' + r] || 0) + 1; ghImg['#' + r] = n; if (n <= 15) setTimeout(() => { delete ghImg[r]; const a = document.activeElement; if (S.view === 'gh' && !document.querySelector('.modal') && !(a && a.id === 'g-q')) render(); }, 20000); }
       if (ghImg[r]) { clearTimeout(ghImg.t); ghImg.t = setTimeout(() => { if (S.view === 'gh' && !document.querySelector('.modal')) render(); }, 150); }
     }, () => { delete ghImg[r]; });
   }

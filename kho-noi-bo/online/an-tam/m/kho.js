@@ -861,9 +861,11 @@ const Backend = (() => {
   const photoCache = {};
   async function photoUrl(ref_) {
     const r = text(ref_);
-    if (r.startsWith('a:')) return '/_blob/' + r.slice(2);
-    if (!r.startsWith('d:') || VIEW) return '';
-    if (!photoCache[r]) photoCache[r] = ref.anh(r.slice(2)).get().then(s => ((docData(s) || {}).data || ''), () => '');
+    // bản Apps Script: ảnh cũ "a:<mã>" (kho ảnh claude.ai) đã chép vào kho/TP/anh/c<mã>
+    const old = /^a:[0-9a-f]{32}$/.test(r) && window.ANTAM_GAS;
+    if (r.startsWith('a:') && !old) return '/_blob/' + r.slice(2);
+    if ((!r.startsWith('d:') && !old) || VIEW) return '';
+    if (!photoCache[r]) photoCache[r] = ref.anh(old ? 'c' + r.slice(2) : r.slice(2)).get().then(s => { const u = (docData(s) || {}).data || ''; if (!u) delete photoCache[r]; return u; }, () => { delete photoCache[r]; return ''; });
     return photoCache[r];
   }
   const PHOTO_REF = /^[ad]:[A-Za-z0-9_-]{4,64}$/;
