@@ -56,9 +56,16 @@ const BRIDGE = `<script>window.google = { script: { run: (function mk(ok, no) { 
   await p.evaluate(async v => { const db = await claude.use('db'); await db.doc('kho/TP/days/2026-12-16').set({ date: '2026-12-16', v: { vthu1612: v } }); }, v);
   await p.waitForTimeout(4000);
   console.log('16/12 sau:', await count('2026-12-16'));
+  // đơn Đóng hàng gửi lại (dấu mới): máy đang mở kho tự cập nhật phân tuyến → lịch sử ghi là tự động
+  const ko = Object.assign({}, data['khoout/2026-12-14'], { stamp: '2026-12-16 09:00 thu' });
+  await p.evaluate(async ko => { const db = await claude.use('db'); await db.doc('khoout/2026-12-14').set(ko); }, ko);
+  await p.waitForTimeout(40000);
   const tok = await p.evaluate(() => localStorage.getItem('antam.gas.token'));
   const all = {}; let nx = 0; do { const r = JSON.parse(g.api.boot(tok, nx)); Object.assign(all, r.docs); nx = r.next; } while (nx);
   console.log('máy chủ có kho/TP/days/2026-12-16:', !!all['kho/TP/days/2026-12-16']);
+  const lg = await p.evaluate(async () => { const db = await claude.use('db'); const s = await db.doc('log/2026-12-16').get(); return Object.values((s.exists && s.data().e) || {}).filter(e => /routing/.test(e.target)).map(e => e.who + ' | ' + e.action + ' | ' + e.detail); });
+  console.log('dhdone 14/12:', JSON.stringify(((all['dhdone/index'] || {}).s || {})['2026-12-14']));
+  console.log('lịch sử phân tuyến:', lg);
   console.log('lỗi', errs);
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });
