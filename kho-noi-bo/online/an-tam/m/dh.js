@@ -747,8 +747,8 @@ const kgFmt = n => (n ? fmt(Math.round(n * 10) / 10) : '0');
 const vnd = n => fmt(Math.round(n || 0));
 function shiftTable(rows, printing) {
   const t = rows.reduce((a, r) => { ['n', 'ok', 'kg', 'kgOk', 'dt', 'dtOk'].forEach(k => { a[k] += r[k]; }); if (r.kmDi != null) a.km += r.kmDi; return a; }, { n: 0, ok: 0, kg: 0, kgOk: 0, dt: 0, dtOk: 0, km: 0 });
-  const kmPh = ref => (/^a:[0-9a-f]{32}$/.test(String(ref || '')) ? '/_blob/' + String(ref).slice(2) : '');
-  const kmCell = (r, k) => (r.km && kmHas(r.km[k]) ? `${fmt(r.km[k])}${!printing && kmPh(r.km[k + 'Photo']) ? ` <a href="${esc(kmPh(r.km[k + 'Photo']))}" target="_blank" rel="noopener" title="Xem ảnh đồng hồ">📷</a>` : ''}${!printing && r.km[k + 'At'] ? `<div class="muted small">lúc ${esc(String(r.km[k + 'At']).slice(11, 16))}</div>` : ''}` : '<span class="muted">—</span>');
+  const kmPh = ref => (HOP && /^[ad]:[A-Za-z0-9_-]{4,64}$/.test(String(ref || '')) ? String(ref) : '');
+  const kmCell = (r, k) => (r.km && kmHas(r.km[k]) ? `${fmt(r.km[k])}${!printing && kmPh(r.km[k + 'Photo']) ? ` <button type="button" data-kmph="${esc(kmPh(r.km[k + 'Photo']))}" data-kmt="${esc(r.name + ' – km ' + (k === 'start' ? 'đầu' : 'cuối') + ' ca')}" title="Xem ảnh đồng hồ" style="border:0;background:none;padding:0;cursor:pointer;font:inherit">📷</button>` : ''}${!printing && r.km[k + 'At'] ? `<div class="muted small">lúc ${esc(String(r.km[k + 'At']).slice(11, 16))}</div>` : ''}` : '<span class="muted">—</span>');
   const kmDi = r => (r.kmDi != null ? fmt(r.kmDi) : r.km && kmHas(r.km.end) && kmHas(r.km.start) ? '<span style="color:var(--bad)">⚠ cuối nhỏ hơn đầu</span>' : '—');
   return `<table class="${printing ? 't1p' : ''}"><thead><tr><th>Người giao</th><th>Tuyến</th><th class="n">Điểm giao<br><small>đã giao / tổng</small></th><th class="n">Km đầu ca</th><th class="n">Km cuối ca</th><th class="n">Km đi</th><th class="n">Tiền xăng (đ)<br><small>${fmt(XANG_KM)}đ × km</small></th>
     <th class="n">Trọng lượng (kg)<br><small>theo đơn</small></th><th class="n">Kg đã giao</th><th class="n">Doanh thu (đ)<br><small>theo đơn</small></th><th class="n">Doanh thu đã giao (đ)</th></tr></thead><tbody>
@@ -766,7 +766,24 @@ function ghGroups(list) {
   return [...m.values()].sort((a, b) => a.ord - b.ord || a.name.localeCompare(b.name, 'vi'));
 }
 // url ảnh đã chép sang trang này (theo mã ảnh bên Giao hàng)
-const ghPhotoUrls = (k, d) => (k.photos || []).map(r => (HOP ? (/^a:[0-9a-f]{32}$/.test(String(r)) ? '/_blob/' + String(r).slice(2) : '') : (S.gh.anh[d] || {})[String(r).replace(/^a:/, '')])).filter(u => typeof u === 'string' && /^(\/_blob\/|https:\/\/)/.test(u));
+// "a:<mã>": kho ảnh của trang (claude.ai); "d:<mã>": ảnh lưu trong dữ liệu chung kho/TP/anh/<mã> (bản Apps Script) – đọc 1 lần rồi giữ
+const ghImg = {};
+function ghRefUrl(r) {
+  r = String(r || '');
+  if (/^a:[0-9a-f]{32}$/.test(r)) return '/_blob/' + r.slice(2);
+  const m = /^d:([A-Za-z0-9_-]{4,64})$/.exec(r);
+  if (!m || !S.db) return '';
+  if (!(r in ghImg)) {
+    ghImg[r] = '';
+    S.db.doc('kho/TP/anh/' + m[1]).get().then(sn => {
+      const u = String(((sn.exists && sn.data()) || {}).data || '');
+      ghImg[r] = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u) ? u : null;
+      if (ghImg[r]) { clearTimeout(ghImg.t); ghImg.t = setTimeout(() => { if (S.view === 'gh' && !document.querySelector('.modal')) render(); }, 150); }
+    }, () => { delete ghImg[r]; });
+  }
+  return ghImg[r] || '';
+}
+const ghPhotoUrls = (k, d) => (k.photos || []).map(r => (HOP ? ghRefUrl(r) : (S.gh.anh[d] || {})[String(r).replace(/^a:/, '')])).filter(u => typeof u === 'string' && /^(\/_blob\/|https:\/\/|data:image\/jpeg;base64,)/.test(u));
 function ghPhotosHtml(x, d) {
   const k = x.k || {}, n = (k.photos || []).length; if (!n) return '';
   const us = ghPhotoUrls(k, d);
@@ -823,6 +840,11 @@ function viewTrack(main) {
   const save = () => store('ghF', f);
   let t; $('#g-q').oninput = e => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value; save(); render(); const q = $('#g-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); };
   $('#g-st').onchange = e => { f.st = e.target.value; save(); render(); };
+  $$('[data-kmph]', main).forEach(el => el.onclick = () => {
+    const show = u => modal({ title: 'Ảnh đồng hồ – ' + el.dataset.kmt, wide: true, body: u ? `<div class="gh-big"><img src="${esc(u)}" alt="Ảnh đồng hồ km"></div>` : '<p class="hint">Chưa tải được ảnh – bấm lại sau vài giây.</p>' });
+    const u = ghRefUrl(el.dataset.kmph); if (u) return show(u);
+    let n = 0; const t = setInterval(() => { const v = ghRefUrl(el.dataset.kmph); if (v || ++n > 20) { clearInterval(t); show(v); } }, 250);
+  });
   $$('[data-ph]', main).forEach(el => el.onclick = () => {
     const x = all.find(y => y.crm === el.dataset.ph); if (!x) return;
     const us = ghPhotoUrls(x.k || {}, d); if (!us.length) return;
