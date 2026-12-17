@@ -63,7 +63,7 @@ const BRIDGE = `<script>window.google = { script: { run: (function mk(ok, no) { 
   const tok = await p.evaluate(() => localStorage.getItem('antam.gas.token'));
   const all = {}; let nx = 0; do { const r = JSON.parse(g.api.boot(tok, nx)); Object.assign(all, r.docs); nx = r.next; } while (nx);
   console.log('máy chủ có kho/TP/days/2026-12-16:', !!all['kho/TP/days/2026-12-16']);
-  const lg = await p.evaluate(async () => { const db = await claude.use('db'); const s = await db.doc('log/2026-12-16').get(); return Object.values((s.exists && s.data().e) || {}).filter(e => /routing/.test(e.target)).map(e => e.who + ' | ' + e.action + ' | ' + e.detail); });
+  const lg = await p.evaluate(async () => { const db = await claude.use('db'); const s = await db.doc('log/' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)).get(); return Object.values((s.exists && s.data().e) || {}).filter(e => /routing/.test(e.target)).map(e => e.who + ' | ' + e.action + ' | ' + e.detail); });
   console.log('dhdone 14/12:', JSON.stringify(((all['dhdone/index'] || {}).s || {})['2026-12-14']));
   console.log('lịch sử phân tuyến:', lg);
   console.log('lỗi', errs);
