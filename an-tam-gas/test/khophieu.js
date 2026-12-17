@@ -49,6 +49,11 @@ const BRIDGE = `<script>window.google = { script: { run: (function mk(ok, no) { 
     await p.waitForTimeout(1500);
     return K.evaluate(() => [...document.querySelectorAll('#v-list tr[data-id] td:nth-child(3)')].map(t => t.innerText.trim()).concat(document.querySelector('#v-list').innerText.includes('Không có phiếu') ? ['(trống)'] : []));
   }
+  // máy còn nhớ khoảng ngày cũ (16/12–16/12, lưu từ hôm trước): mở lại Danh sách phiếu phải về mặc định đến hôm nay
+  await K.evaluate(() => localStorage.setItem('voucherFilter', JSON.stringify({ from: '2026-12-16', to: '2026-12-16', type: '', q: '' })));
+  await K.evaluate(() => document.querySelector('a[href="#/phieu"]').click());
+  await K.waitForSelector('#v-from'); await p.waitForTimeout(800);
+  console.log('khoảng ngày khi mở lại:', await K.evaluate(() => [document.querySelector('#v-from').value, document.querySelector('#v-to').value]));
   console.log('15/12:', (await count('2026-12-15')).length);
   console.log('16/12 trước:', await count('2026-12-16'));
   const src = data['kho/TP/days/2026-12-15'].v, k0 = Object.keys(src)[0];

@@ -4350,7 +4350,10 @@ async function viewVoucherForm(main, m, q) {
 /* ============================================================ Danh sách phiếu */
 async function viewVoucherList(main, m, q = {}) {
   setTitle('Danh sách phiếu');
-  const f = Object.assign({ from: addDays(isoDate(), -6), to: isoDate(), type: '', q: '' }, store('voucherFilter') || {});
+  // khoảng ngày chọn tay chỉ giữ trong ngày đó; sang ngày mới thì về mặc định 7 ngày gần nhất đến hôm nay (không sót phiếu mới)
+  const sf = Object.assign({}, store('voucherFilter') || {});
+  if (sf.day !== isoDate()) { delete sf.from; delete sf.to; }
+  const f = Object.assign({ from: addDays(isoDate(), -6), to: isoDate(), type: '', q: '' }, sf);
   f.status = ['pending', 'rejected'].includes(q.status) ? q.status : ''; // lọc phiếu điều chỉnh chờ duyệt / bị từ chối (mọi ngày)
   const STATUS = { pending: ['warn', '⏳ Chờ duyệt'], rejected: ['bad', '✖ Từ chối'] };
   main.innerHTML = `
@@ -4404,7 +4407,7 @@ async function viewVoucherList(main, m, q = {}) {
   const upd = () => {
     f.from = $('#v-from').value; f.to = $('#v-to').value; f.type = $('#v-type').value; f.q = $('#v-q').value;
     if (f.status) { f.status = ''; setHashSilently('#/phieu'); const b = $('#v-pending'); if (b) b.classList.remove('primary'); } // đổi bộ lọc: về xem theo ngày
-    store('voucherFilter', { from: f.from, to: f.to, type: f.type, q: f.q }); load();
+    store('voucherFilter', { from: f.from, to: f.to, type: f.type, q: f.q, day: isoDate() }); load();
   };
   if ($('#v-pending')) $('#v-pending').onclick = () => go(f.status === 'pending' ? '#/phieu' : '#/phieu?status=pending');
   ['#v-from', '#v-to', '#v-type'].forEach(id => $(id).addEventListener('change', upd));
