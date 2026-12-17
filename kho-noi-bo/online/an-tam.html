@@ -2767,7 +2767,7 @@ function editRoutes() {
       S.cfg.routes = list; rtMemoCfg = null;
       const t1d = {}; $$('[data-t1drv]', m.root).forEach(sel => { if (sel.value) t1d[sel.dataset.t1drv] = sel.value; });
       S.cfg.t123 = Object.assign({}, S.cfg.t123 || {}, { drv: t1d });
-      await setDoc('cfg/main', cfgDoc()); khoOutLater('don', S.date); toast('Đã lưu tuyến – các đơn được chia lại theo quy tắc mới'); render(); return true;
+      await setDoc('cfg/main', cfgDoc()); khoOutLater('don', S.date); if (S.t1 && S.t1.date) khoOutLater('t123', S.t1.date); toast('Đã lưu tuyến – các đơn được chia lại theo quy tắc mới'); render(); return true;
     },
   });
   const body = $('#rt-body', m.root);
@@ -4025,6 +4025,7 @@ function editCustomer(id) {
       Object.assign(c, { q: v('#ec-q'), crm: v('#ec-crm'), name: v('#ec-name'), phone: v('#ec-phone'), bill: num(v('#ec-bill')), note: v('#ec-note'), pk: v('#ec-pk'), rt: v('#ec-rt'), off: !!v('#ec-off') });
       if (!c.name) throw new Error('Cần nhập tên khách hàng');
       S.cust[c.id] = c; await saveCustomer(c); toast('Đã lưu khách ' + c.name);
+      if (id && S.day && hasOrder(orderOf(id) || {})) khoOutLater('don', S.date); // khách có đơn ngày đang xem: gửi lại tuyến / tên mới sang Kho & Giao hàng
       if (S.view === 'don' && !id) { S.filter.q = c.crm || c.name; store('filter', S.filter); }
       render(); return true;
     },
