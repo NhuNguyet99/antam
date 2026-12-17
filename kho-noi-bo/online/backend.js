@@ -1388,7 +1388,8 @@ const Backend = (() => {
       for (const e of Object.entries(st.docs.TP || {})) if (stale(e)) await write(() => ref.doc('TP', e[0]).delete());
       st.docs.TP = Object.fromEntries(Object.entries(Object.assign({}, st.docs.TP, { [id]: rec })).filter(e => !stale(e)));
       const n = body.doc.data.rows.length;
-      await log('Nhận phân tuyến từ web kho', d, `${n} khách`, 'TP');
+      // đơn web Đóng hàng tự chuyển sang (không ai thao tác): không ghi vào lịch sử thao tác
+      if (!/^dong-hang:/.test(from)) await log('Nhận phân tuyến từ web kho', d, `${n} khách`, 'TP');
       return { date: d, rows: n, routes: new Set(body.doc.data.rows.map(r => r.route).filter(Boolean)).size, drivers: Object.values(patch).filter(Boolean).length };
     }
     throw new ApiError(404, 'Không có chức năng này');
