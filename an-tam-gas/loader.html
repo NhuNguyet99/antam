@@ -98,36 +98,54 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
     if (!(p in lazyCache)) lazyCache[p] = call('lazyGet', token, p).then(function (s) { return JSON.parse(s); }, function (e) { delete lazyCache[p]; throw e; });
     return lazyCache[p];
   }
-  // gửi thay đổi lên máy chủ theo lô (trang không phải chờ)
+  // gửi thay đổi lên máy chủ theo lô (trang không phải chờ). Thay đổi chưa lưu được giữ trong trình duyệt (IndexedDB 'q'):
+  // lỗi tạm / mất mạng / tải lại trang / tắt máy → lần sau gửi tiếp, không mất; máy chủ từ chối hẳn → trả bản máy chủ về trang
+  var failN = 0;
   function enqueue(op, p, data) {
     pending[p] = (pending[p] || 0) + 1;
     var item = { op: [op, p, data === undefined ? null : clone(data)] };
     item.done = new Promise(function (ok, no) { item.ok = ok; item.no = no; });
     queue.push(item);
+    qSave();
     clearTimeout(flushT); flushT = setTimeout(flush, 250);
     return item.done;
   }
+  function qSave() { idbKey('put', 'q', queue.map(function (x) { return x.op; })); }
+  function unpend(p) { pending[p]--; if (!pending[p]) delete pending[p]; }
   function flush() {
-    if (sending || !queue.length) return;
+    if (sending || !queue.length || !token) return;
     sending = true;
     var batch = queue.splice(0, 60);
     call('write', token, JSON.stringify(batch.map(function (x) { return x.op; }))).then(function (s) {
-      var r = JSON.parse(s);
+      var r = JSON.parse(s), again = [], hard = '';
       batch.forEach(function (x, i) {
-        var res = r.res[i] || {};
-        pending[x.op[1]]--; if (!pending[x.op[1]]) delete pending[x.op[1]];
-        if (res.err) { x.no(err(res.code, res.err)); bar('Không lưu được: ' + res.err, 6000); resync(); }
-        else x.ok();
+        var res = r.res[i] || {}, p = x.op[1];
+        if (!res.err) { unpend(p); x.ok(); return; }
+        if (res.code === 'retry') { again.push(x); return; } // lỗi tạm của Google: gửi lại
+        if (x.op[0] === 'update' && res.code === 'invalid_argument' && /chưa có/.test(res.err) && !LAZY.test(p) && store[p]) {
+          x.op = ['set', p, clone(store[p])]; again.push(x); return; // máy chủ chưa có tài liệu này: gửi nguyên bản trên máy
+        }
+        unpend(p); x.no(err(res.code, res.err)); hard = res.err;
+        // máy chủ từ chối hẳn: trả lại đúng bản máy chủ (không để trang hiện dữ liệu chưa lưu)
+        if (!LAZY.test(p) && 'cur' in res && !pending[p]) { if (res.cur === null) delete store[p]; else store[p] = res.cur; notify(); }
       });
+      queue = again.concat(queue); qSave();
+      if (again.length) { failN++; bar('⚠ Còn ' + queue.length + ' thay đổi chưa lưu lên máy chủ – đang tự lưu lại, đừng tắt trang…'); return wait(Math.min(30000, 2000 * failN)); }
+      failN = 0;
+      if (hard) bar('Không lưu được: ' + hard, 15000);
     }, function (e) {
-      // mất kết nối: giữ lại, thử lại sau
-      queue = batch.concat(queue);
-      bar('Mất kết nối – đang thử lưu lại…');
-      if (e.code === 'auth') return relogin();
-      setTimeout(function () { sending = false; flush(); }, 4000);
-      return 'retry';
-    }).then(function (x) { if (x === 'retry') return; sending = false; if (queue.length) flush(); else bar(''); });
+      // mất kết nối / máy chủ bận: giữ lại, thử lại sau
+      queue = batch.concat(queue); qSave(); failN++;
+      if (e.code === 'auth') { sending = false; relogin(); return 'stop'; }
+      bar('⚠ Mất kết nối – còn ' + queue.length + ' thay đổi chưa lưu, đang thử lưu lại…');
+      return wait(Math.min(30000, 2000 * failN));
+    }).then(function (x) {
+      if (x === 'stop') return;
+      sending = false;
+      if (queue.length) flush(); else if (!failN) bar('');
+    });
   }
+  function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   var resyncT = 0;
   function resync() { clearTimeout(resyncT); resyncT = setTimeout(function () { pollNow(true); }, 1500); }
   function local(p) { return LAZY.test(p) ? undefined : store[p]; }
@@ -311,6 +329,38 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
       } catch (e) { ok(null); }
     });
   }
+  function idbKey(mode, key, val) {
+    return new Promise(function (ok) {
+      try {
+        var rq = indexedDB.open('antam-gas', 1);
+        rq.onupgradeneeded = function () { rq.result.createObjectStore('c'); };
+        rq.onerror = function () { ok(null); };
+        rq.onsuccess = function () {
+          try {
+            var tx = rq.result.transaction('c', mode === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('c');
+            var r = mode === 'get' ? st.get(key) : st.put(val, key);
+            r.onsuccess = function () { ok(mode === 'get' ? r.result || null : true); }; r.onerror = function () { ok(null); };
+          } catch (e) { ok(null); }
+        };
+      } catch (e) { ok(null); }
+    });
+  }
+  // thay đổi chưa lưu từ lần mở trước (tắt trang / mất mạng / máy chủ lỗi): áp lại vào dữ liệu trên máy rồi gửi tiếp
+  function qRestore() {
+    return idbKey('get', 'q').then(function (ops) {
+      if (!ops || !ops.length || queue.length) return;
+      ops.forEach(function (o) {
+        var p = o[1];
+        if (!LAZY.test(p)) {
+          if (o[0] === 'set') store[p] = clone(o[2]);
+          else if (o[0] === 'update' && store[p]) merge(store[p], clone(o[2]));
+          else if (o[0] === 'delete') delete store[p];
+        }
+        enqueue(o[0], p, o[2]).catch(function () {});
+      });
+      bar('Đang lưu ' + ops.length + ' thay đổi chưa lưu từ lần mở trước…', 8000);
+    });
+  }
   function saveCache() { clearTimeout(saveT); saveT = setTimeout(function () { if (dbId && rev) idb('put', { db: dbId, rev: rev, docs: store }); }, 4000); }
   function fullBoot() {
     var docs = {}, first = null;
@@ -339,7 +389,7 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
   }
   function start() {
     $('login').hidden = true; $('wait').hidden = false;
-    Promise.all([cachedBoot(), loadPage()]).then(function (x) {
+    Promise.all([cachedBoot().then(qRestore), loadPage()]).then(function (x) {
       lazyCache = {}; saveCache();
       if (me.role === 'admin') call('accounts', token, { a: 'list' }).then(fillAcc, function () {});
       var f = document.createElement('iframe');
@@ -351,6 +401,7 @@ button.pri { background: var(--brand); border-color: var(--brand); color: #fff; 
       $('wait').hidden = true;
       setInterval(function () { try { var t = f.contentDocument && f.contentDocument.title; if (t && document.title !== t) document.title = t; } catch (e) { /* bỏ qua */ } }, 1500);
       pollT = setTimeout(pollNow, 1000);
+      if (queue.length) flush(); // thay đổi còn chờ (đăng nhập lại / lần mở trước): gửi tiếp
     }, function (e) {
       if (e.code === 'auth') return relogin();
       $('wait').innerHTML = '<b>AN TÂM</b>Không mở được: ' + e.message.replace(/[<&]/g, '') + '<br><br><button onclick="location.reload()">Thử lại</button>';

@@ -281,6 +281,7 @@ function write_(me, ops) {
       if (n > 0) sh.getRange(2, 1, n, 1).getValues().forEach((r, i) => { idx[k][String(r[0]).slice(1)] = i + 2; });
     };
     const res = ops.map(([op, path, data, base]) => {
+      let cur;
       try {
         if (!/^[A-Za-z0-9_\-.~:@+]+(\/[A-Za-z0-9_\-.~:@+]+)*$/.test(path) || path.split('/').length % 2) throw ce_('invalid_argument', 'Đường dẫn sai: ' + path);
         // Kế toán / Quỹ: chỉ người được vào phân hệ mới ghi; cài đặt, phân quyền, duyệt: chủ trang hoặc quản lý phân hệ
@@ -290,7 +291,7 @@ function write_(me, ops) {
         const k = LAZY.test(path) ? 'lazy' : 'main';
         load(k);
         const sh = sheets[k], at = idx[k][path];
-        let cur = null;
+        cur = null;
         if (at) {
           const rr = sh.getRange(at, 1, 1, sh.getLastColumn()).getValues()[0];
           // máy trực: tài liệu đã có người khác sửa sau lúc đọc → không ghi đè (lượt sau làm lại)
@@ -306,17 +307,31 @@ function write_(me, ops) {
         const r = row_(path, rev, next);
         const w = Math.max(r.length, sh.getLastColumn());
         while (r.length < w) r.push('');
-        if (sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
-        const row = at || (idx[k][path] = Math.max(sh.getLastRow(), 1) + 1);
-        sh.getRange(row, 1, 1, w).setNumberFormat('@').setValues([r]);
+        // Google Sheets thỉnh thoảng lỗi tạm (quá tải, hết giờ): thử lại vài lần ngay trên máy chủ
+        const row = at || Math.max(sh.getLastRow(), 1) + 1;
+        retry_(() => {
+          if (sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
+          sh.getRange(row, 1, 1, w).setNumberFormat('@').setValues([r]);
+        });
+        if (!at) idx[k][path] = row;
         return { ok: true };
-      } catch (e) { return { err: e.message, code: e.code || 'error' }; }
+      } catch (e) {
+        // lỗi của dữ liệu (đường dẫn sai, chưa có, không có quyền…): báo kèm bản máy chủ đang có để trang trả lại cho đúng;
+        // lỗi tạm của Google: mã 'retry' – trang giữ lại thay đổi và gửi lại đến khi được (không mất)
+        if (e.code) return cur === undefined ? { err: e.message, code: e.code } : { err: e.message, code: e.code, cur };
+        return { err: e.message, code: 'retry' };
+      }
     });
     P.setProperty('rev', String(rev));
     SpreadsheetApp.flush();
     revPing_(rev);
     return JSON.stringify({ rev, res });
   } finally { lock.releaseLock(); }
+}
+function retry_(fn) {
+  for (let i = 0; ; i++) {
+    try { return fn(); } catch (e) { if (i >= 3) throw e; Utilities.sleep(400 * (i + 1)); }
+  }
 }
 function ce_(code, msg) { const e = new Error(msg); e.code = code; return e; }
 
