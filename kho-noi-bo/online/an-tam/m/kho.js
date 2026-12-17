@@ -2113,9 +2113,9 @@ const Backend = (() => {
         if (JSON.stringify(rec).length > 240000) throw new ApiError(413, 'Biên bản quá lớn để lưu');
         await write(() => ref.doc(wh, id).set(rec));
         st.docs[wh] = Object.assign({}, st.docs[wh], { [id]: rec });
-        // tự nhận đơn từ web Đóng hàng (máy nào đang mở trang kho cũng tự làm): ghi rõ là tự động, không phải người đó sửa tay
-        if (q.auto === '1' && d.kind === 'routing') await log(old ? 'Tự cập nhật phân tuyến từ Đóng hàng' : 'Tự lập phân tuyến từ Đóng hàng', `${d.kind} ${rec.date}`, 'tự động – không phải sửa tay (chạy trên máy đang mở trang)', wh);
-        else await log(old ? 'Sửa biên bản' : 'Lưu biên bản', `${d.kind} ${rec.date}`, '', wh);
+        // đơn web Đóng hàng tự chuyển sang Giao hàng (bảng phân tuyến dùng chung, máy nào đang mở An Tâm cũng tự làm):
+        // việc của Giao hàng, không ghi vào lịch sử thao tác của Kho
+        if (!(q.auto === '1' && d.kind === 'routing')) await log(old ? 'Sửa biên bản' : 'Lưu biên bản', `${d.kind} ${rec.date}`, '', wh);
         return { ok: true, id };
       }
       if (method === 'DELETE' && arg) {
