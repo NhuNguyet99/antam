@@ -569,12 +569,13 @@ HOP_JS = r"""
       } catch (e) { ok(null); }
     });
   }
-  function cuuDuLieu(tay) {
+  function cuuDuLieu(tay, ky) {
     var run = null, tok = '';
     try { run = window.ANTAM_GAS && parent.google && parent.google.script && parent.google.script.run; tok = localStorage.getItem('antam.gas.token') || ''; } catch (e) { run = null; }
     if (!run || !tok || cuuChay) return Promise.resolve();
     var hom = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-    try { if (!tay && localStorage.getItem('antam.cuu.ngay') === hom) return Promise.resolve(); } catch (e) { /* bỏ qua */ }
+    // lượt định kỳ (15 phút): chỉ so phiếu kho; lượt đầu ngày: so mọi dữ liệu
+    try { if (!tay && !ky && localStorage.getItem('antam.cuu.ngay') === hom) ky = true; } catch (e) { /* bỏ qua */ }
     cuuChay = true;
     if (tay) cuuBao('Đang so dữ liệu trên máy với máy chủ…', '#1d4ed8');
     var may, chu = {};
@@ -592,7 +593,7 @@ HOP_JS = r"""
       var ops = [], phieu = 0, tl = [];
       Object.keys(may).forEach(function (p) {
         var v = may[p];
-        if (!v || CUU_BO.test(p)) return;
+        if (!v || CUU_BO.test(p) || (ky && !/^kho\/[A-Z]+\/days\//.test(p))) return;
         if (!(p in chu)) { ops.push(['set', p, v]); tl.push(p); if (/^kho\/[A-Z]+\/days\//.test(p)) phieu += Object.keys(v.v || {}).length; return; }
         var m = /^kho\/[A-Z]+\/days\//.test(p) && v.v && chu[p] && chu[p].v ? chu[p].v : null;
         if (!m) return;
@@ -616,19 +617,19 @@ HOP_JS = r"""
       return lo().then(function () {
         var esc = function (t) { return String(t).replace(/[<&>]/g, function (c) { return { '<': '&lt;', '&': '&amp;', '>': '&gt;' }[c]; }); };
         console.log('Cứu dữ liệu chưa lưu', { gui: tl, loi: loi });
-        if (!loi.length) { try { localStorage.setItem('antam.cuu.ngay', hom); } catch (e) { /* bỏ qua */ } }
-        else setTimeout(function () { cuuDuLieu(false); }, 10 * 60000); // còn lỗi: 10 phút sau thử lại
+        if (!loi.length && !ky) { try { localStorage.setItem('antam.cuu.ngay', hom); } catch (e) { /* bỏ qua */ } }
         if (loi.length) cuuBao('⚠ Máy chủ vẫn từ chối ' + loi.length + ' mục dữ liệu chưa lưu trên máy này (đừng tắt / xóa dữ liệu trình duyệt máy này). Lý do: ' + esc(loi.slice(0, 3).join(' | ')), '#b91c1c');
         else cuuBao('✓ Đã gửi lên máy chủ ' + xong + ' mục dữ liệu trước đây chưa lưu được' + (phieu ? ' (gồm ' + phieu + ' phiếu kho)' : '') + ' – các máy khác sẽ thấy ngay.');
       });
     }).catch(function (e) {
       console.warn('cứu dữ liệu', e);
-      setTimeout(function () { cuuDuLieu(false); }, 10 * 60000);
       if (tay) cuuBao('⚠ Chưa so được với máy chủ: ' + String(e && e.message || e).replace(/[<&]/g, '') + ' – thử lại sau.', '#b91c1c');
     }).then(function () { cuuChay = false; });
   }
   window.antamCuuDuLieu = function () { return cuuDuLieu(true); };
   setTimeout(function () { cuuDuLieu(false); }, 20000);
+  // mỗi 15 phút: phiếu kho lập trên máy này mà máy chủ chưa có (mất mạng / máy chủ bận) → tự gửi lại
+  setInterval(function () { cuuDuLieu(false, true); }, 15 * 60000);
 })();
 """
 

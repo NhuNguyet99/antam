@@ -58,6 +58,8 @@ const BRIDGE = `<script>window.google = { script: { run: (function mk(ok, no) { 
   console.log('IDB trước F5 có 17/12:', await L.evaluate(() => new Promise(ok => { const rq = indexedDB.open('antam-gas', 1); rq.onsuccess = () => { const g = rq.result.transaction('c').objectStore('c').get('data'); g.onsuccess = () => ok(g.result ? [!!g.result.docs['kho/TP/days/2026-12-17'], g.result.rev, Object.keys(g.result.docs).length] : null); }; })));
   chan = false;
   // chị Loan F5: bản trên máy (IndexedDB) vẫn còn phiếu; sau 20 giây tự gửi lại
+  // KY=1: hôm nay đã so đủ 1 lần → lượt này là lượt định kỳ (chỉ phiếu kho)
+  if (process.env.KY) await L.evaluate(() => localStorage.setItem('antam.cuu.ngay', new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)));
   await L.reload(); await L.waitForTimeout(3000);
   console.log('sau F5 đăng nhập sẵn:', await L.evaluate(() => !!document.getElementById('app')));
   console.log('IDB có 17/12:', await L.evaluate(() => new Promise(ok => { const rq = indexedDB.open('antam-gas', 1); rq.onsuccess = () => { const g = rq.result.transaction('c').objectStore('c').get('data'); g.onsuccess = () => ok(!!(g.result && g.result.docs['kho/TP/days/2026-12-17'])); }; })));
