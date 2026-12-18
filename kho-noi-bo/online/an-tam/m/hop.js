@@ -366,8 +366,7 @@ async function hopKvGoi(x) {
     try { run = window.ANTAM_GAS && parent.google && parent.google.script && parent.google.script.run; tok = localStorage.getItem('antam.gas.token') || ''; } catch (e) { run = null; }
     if (!run || !tok || cuuChay) return Promise.resolve();
     var hom = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-    // lượt định kỳ (15 phút): chỉ so phiếu kho; lượt đầu ngày: so mọi dữ liệu
-    try { if (!tay && !ky && localStorage.getItem('antam.cuu.ngay') === hom) ky = true; } catch (e) { /* bỏ qua */ }
+    // lượt định kỳ (15 phút): chỉ so phiếu kho; lượt lúc mở / F5 trang: so mọi dữ liệu
     cuuChay = true;
     if (tay) cuuBao('Đang so dữ liệu trên máy với máy chủ…', '#1d4ed8');
     var may, chu = {};
