@@ -1,0 +1,38 @@
+function xuatVeClaude() {
+  var ss = SpreadsheetApp.openById('1-hhsNijojQtblUSjfS5QPVXFz-0HS5om0xuas8RnLT4');
+  var folder = DriveApp.getFolderById('1FykNngJglz6Sl4Suvc25EI_ZfF-_dx_j');
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyyMMdd-HHmm');
+  ss.getSheets().forEach(function (sh, k) {
+    var n = sh.getLastRow() - 1;
+    if (n <= 0) return;
+    var w = sh.getLastColumn();
+    var vers = sh.getRange(2, 2, n, 1).getValues().map(function (r) { return Number(r[0]) || 0; });
+    var cnt = {};
+    vers.forEach(function (v) { cnt[v] = (cnt[v] || 0) + 1; });
+    var base = Number(Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0]);
+    var out = {}, size = 0, part = 0, total = 0;
+    function flush() {
+      if (!Object.keys(out).length) return;
+      folder.createFile('antam-ve-claude-' + stamp + '-' + k + '-' + (part++) + '.json', JSON.stringify(out), 'application/json');
+      out = {}; size = 0;
+    }
+    var step = k === 0 ? 100 : 10;
+    for (var i = 0; i < n; i += step) {
+      var m = Math.min(step, n - i);
+      var vv = vers.slice(i, i + m);
+      if (!vv.some(function (v) { return v > base; })) continue;
+      var rows = sh.getRange(2 + i, 1, m, w).getValues();
+      rows.forEach(function (r) {
+        if ((Number(r[1]) || 0) <= base) return;
+        var s = '';
+        for (var j = 2; j < r.length; j++) { var v = String(r[j] || ''); if (!v) break; s += v.slice(1); }
+        out[String(r[0]).slice(1)] = s ? JSON.parse(s) : null;
+        size += s.length; total++;
+        if (size > 15000000) flush();
+      });
+    }
+    flush();
+    console.log(sh.getName() + ': ' + total + ' muc moi (phien ban goc ' + base + ')');
+  });
+  console.log('XONG');
+}
