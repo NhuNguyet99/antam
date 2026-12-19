@@ -585,9 +585,10 @@ HOP_JS = r"""
       q('.mine').hidden = !me; q('.adm').hidden = !isAdm(); q('[data-out]').hidden = !me;
       if (!isAdm()) return;
       var tb = q('tbody'); tb.innerHTML = '';
-      live().forEach(function (n) {
+      var all = Object.keys(T.u).filter(function (n) { return T.u[n]; }).sort();
+      all.forEach(function (n) {
         var u = T.u[n], tr = document.createElement('tr');
-        tr.innerHTML = '<td>' + esc(n) + '</td><td>' + esc(u.label || n) + '</td><td>' + esc(appsText(u)) + '</td><td><button type="button" data-e>Sửa</button> <button type="button" data-d>Xóa</button></td>';
+        tr.innerHTML = '<td>' + esc(n) + '</td><td>' + esc(u.label || n) + '</td><td>' + esc(appsText(u)) + (u.pw ? '' : ' · <b>chưa đặt mật khẩu</b> (bấm Sửa)') + '</td><td><button type="button" data-e>Sửa</button> <button type="button" data-d>Xóa</button></td>';
         tr.querySelector('[data-e]').onclick = function () { q('[data-n]').value = n; q('[data-l]').value = u.label || n; q('[data-r]').value = u.role === 'admin' ? 'admin' : 'user'; box.setApps(apps(u)); q('[data-p]').value = ''; q('[data-p]').focus(); };
         tr.querySelector('[data-d]').onclick = function () {
           if (me && n === me.name) { q('.err').textContent = 'Không tự xóa tài khoản đang dùng'; return; }
@@ -595,7 +596,7 @@ HOP_JS = r"""
         };
         tb.appendChild(tr);
       });
-      if (!live().length) tb.innerHTML = '<tr><td colspan="4">Chưa có tài khoản – trang đang dùng như cũ (mỗi phân hệ đăng nhập riêng). Tạo tài khoản đầu tiên ở dưới.</td></tr>';
+      if (!all.length) tb.innerHTML = '<tr><td colspan="4">Chưa có tài khoản – trang đang dùng như cũ (mỗi phân hệ đăng nhập riêng). Tạo tài khoản đầu tiên ở dưới.</td></tr>';
     }
     return (async function () {
       if (!window.claude || !window.claude.use) return null;
