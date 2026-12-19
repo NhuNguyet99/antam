@@ -16357,6 +16357,36 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
     }).then(function () { cuuChay = false; });
   }
   window.antamCuuDuLieu = function () { return cuuDuLieu(true); };
+  // chuyển về An Tâm claude.ai: máy chủ trang xuất 1 lần toàn bộ dữ liệu (trừ ảnh / nhật ký) ra Drive: antam-ve-claude-*.json
+  function xuatClaude() {
+    var tok = '';
+    try { tok = localStorage.getItem('antam.gas.token') || ''; if (localStorage.getItem('antam.xuatclaude') === '1') return; } catch (e) { return; }
+    if (!window.ANTAM_GAS || !ACC || ACC.role !== 'admin' || !tok || !window.claude) return;
+    var docs = {}, tu = 0, mcp = null, stamp = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    function phan() {
+      return cuuGoi('boot', tok, tu).then(function (s) {
+        var r = JSON.parse(s); Object.keys(r.docs || {}).forEach(function (k) { docs[k] = r.docs[k]; });
+        if (r.next) { tu = r.next; return phan(); }
+      });
+    }
+    window.claude.use('mcp').then(function (m) { mcp = m; if (!mcp) throw new Error('không dùng được Drive'); return phan(); })
+      .then(function () {
+        var keys = Object.keys(docs), part = {}, size = 0, n = 0, jobs = [];
+        keys.forEach(function (k, i) {
+          var j = JSON.stringify(docs[k]); part[k] = docs[k]; size += j.length;
+          if (size > 4e6 || i === keys.length - 1) { jobs.push(JSON.stringify(part)); part = {}; size = 0; }
+        });
+        return jobs.reduce(function (pr, txt) {
+          return pr.then(function () {
+            return mcp.callTool('Google Drive', 'create_file', { title: 'antam-ve-claude-' + stamp + '-' + (n++) + '.json', parentId: '1FykNngJglz6Sl4Suvc25EI_ZfF-_dx_j', textContent: txt, contentMimeType: 'application/json', disableConversionToGoogleType: true });
+          });
+        }, Promise.resolve()).then(function () {
+          try { localStorage.setItem('antam.xuatclaude', '1'); } catch (e) { /* bỏ qua */ }
+          cuuBao('✓ Đã xuất ' + keys.length + ' mục dữ liệu An Tâm ra Drive (' + n + ' tệp antam-ve-claude) để chuyển về claude.ai.');
+        });
+      }).catch(function (e) { console.warn('xuất về claude', e); });
+  }
+  setTimeout(xuatClaude, 8000);
   setTimeout(function () { cuuDuLieu(false); }, 20000);
   // mỗi 15 phút: phiếu kho lập trên máy này mà máy chủ chưa có (mất mạng / máy chủ bận) → tự gửi lại
   setInterval(function () { cuuDuLieu(false, true); }, 15 * 60000);
