@@ -61,6 +61,22 @@ body.hop-side-open #hop-back { display: block; }
   #hop-main > iframe:not([hidden]) { position: static; display: block; height: var(--hop-print-h, 100vh); overflow: visible; }
   body.hop-printing > *:not(#hop-print) { display: none !important; } body.hop-printing #hop-print { display: block; } }
 #hop-print { display: none; }
+#hop-tk, #hop-login { position: fixed; inset: 0; z-index: 95; background: rgba(15,20,30,.45); display: grid; place-items: start center; overflow: auto; padding: 6vh 12px; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--hp-ink); }
+#hop-tk[hidden] { display: none; }
+#hop-login { background: var(--hp-bg); place-items: center; }
+#hop-tk .box, #hop-login form { background: var(--hp-panel); border: 1px solid var(--hp-line); border-radius: 12px; width: min(640px, 100%); padding: 20px; box-sizing: border-box; }
+#hop-login form { width: min(360px, 100%); display: grid; gap: 10px; }
+#hop-login b { font-size: 22px; letter-spacing: .06em; color: var(--hp-brand); } #hop-login p { margin: 0; color: var(--hp-muted); }
+#hop-login label { display: grid; gap: 4px; font-size: 14px; } #hop-login small, #hop-tk .hint { color: var(--hp-muted); font-size: 13px; }
+#hop-tk input, #hop-tk select, #hop-login input { font: inherit; padding: 8px; border: 1px solid var(--hp-line); border-radius: 8px; background: var(--hp-panel); color: var(--hp-ink); min-width: 0; }
+#hop-tk button, #hop-login button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--hp-line); background: var(--hp-panel); color: var(--hp-ink); cursor: pointer; }
+#hop-tk button.pri, #hop-login button { background: var(--hp-brand); border-color: var(--hp-brand); color: #fff; font-weight: 600; }
+#hop-tk h2 { margin: 0; font-size: 20px; } #hop-tk h3 { margin: 18px 0 6px; font-size: 16px; }
+#hop-tk .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#hop-tk table { width: 100%; border-collapse: collapse; font-size: 14px; } #hop-tk td, #hop-tk th { padding: 6px 4px; border-bottom: 1px solid var(--hp-line); text-align: left; }
+#hop-tk .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; } #hop-tk .row > * { flex: 1 1 130px; } #hop-tk .row > button { flex: 0 0 auto; }
+#hop-tk .apps label { display: grid; gap: 2px; font-size: 13px; }
+#hop-tk .err, #hop-login .err { color: #c0392b; min-height: 1.2em; margin-top: 8px; }
 #hop-truc { display: grid; place-items: center; padding: 24px 16px; background: var(--hp-bg); color: var(--hp-ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #hop-truc .box { width: min(620px, 100%); display: grid; gap: 14px; }
 #hop-truc h1 { margin: 0; font-size: 26px; }

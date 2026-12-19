@@ -156,6 +156,22 @@ body.hop-side-open #hop-back { display: block; }
   #hop-main > iframe:not([hidden]) { position: static; display: block; height: var(--hop-print-h, 100vh); overflow: visible; }
   body.hop-printing > *:not(#hop-print) { display: none !important; } body.hop-printing #hop-print { display: block; } }
 #hop-print { display: none; }
+#hop-tk, #hop-login { position: fixed; inset: 0; z-index: 95; background: rgba(15,20,30,.45); display: grid; place-items: start center; overflow: auto; padding: 6vh 12px; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--hp-ink); }
+#hop-tk[hidden] { display: none; }
+#hop-login { background: var(--hp-bg); place-items: center; }
+#hop-tk .box, #hop-login form { background: var(--hp-panel); border: 1px solid var(--hp-line); border-radius: 12px; width: min(640px, 100%); padding: 20px; box-sizing: border-box; }
+#hop-login form { width: min(360px, 100%); display: grid; gap: 10px; }
+#hop-login b { font-size: 22px; letter-spacing: .06em; color: var(--hp-brand); } #hop-login p { margin: 0; color: var(--hp-muted); }
+#hop-login label { display: grid; gap: 4px; font-size: 14px; } #hop-login small, #hop-tk .hint { color: var(--hp-muted); font-size: 13px; }
+#hop-tk input, #hop-tk select, #hop-login input { font: inherit; padding: 8px; border: 1px solid var(--hp-line); border-radius: 8px; background: var(--hp-panel); color: var(--hp-ink); min-width: 0; }
+#hop-tk button, #hop-login button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--hp-line); background: var(--hp-panel); color: var(--hp-ink); cursor: pointer; }
+#hop-tk button.pri, #hop-login button { background: var(--hp-brand); border-color: var(--hp-brand); color: #fff; font-weight: 600; }
+#hop-tk h2 { margin: 0; font-size: 20px; } #hop-tk h3 { margin: 18px 0 6px; font-size: 16px; }
+#hop-tk .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#hop-tk table { width: 100%; border-collapse: collapse; font-size: 14px; } #hop-tk td, #hop-tk th { padding: 6px 4px; border-bottom: 1px solid var(--hp-line); text-align: left; }
+#hop-tk .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; } #hop-tk .row > * { flex: 1 1 130px; } #hop-tk .row > button { flex: 0 0 auto; }
+#hop-tk .apps label { display: grid; gap: 2px; font-size: 13px; }
+#hop-tk .err, #hop-login .err { color: #c0392b; min-height: 1.2em; margin-top: 8px; }
 #hop-truc { display: grid; place-items: center; padding: 24px 16px; background: var(--hp-bg); color: var(--hp-ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #hop-truc .box { width: min(620px, 100%); display: grid; gap: 14px; }
 #hop-truc h1 { margin: 0; font-size: 26px; }
@@ -459,9 +475,148 @@ HOP_JS = r"""
   side.onmouseleave = function () { hideT = setTimeout(function () { sideOpen(false); }, 250); };
   side.addEventListener('focusin', function () { sideOpen(true); });
   side.addEventListener('keydown', function (e) { if (e.key === 'Escape') { sideOpen(false); edge.focus(); } });
-  // bản chạy trên Google Apps Script: tài khoản đăng nhập của trang
+  // claude.ai: 1 tài khoản An Tâm cho mọi phân hệ, chủ trang chọn phân hệ được vào (như bản Google Apps Script).
+  // Tài khoản ở cfg/antam {u: {tên: {label, role, apps, salt, k, pw, at, by} | null}, ep}. Chưa có tài khoản nào: dùng như cũ.
+  // Chủ trang claude.ai không cần đăng nhập (vào tất cả); tài khoản 'Chủ trang' quản lý tài khoản như chủ trang.
+  function hopTk(btn) {
+    var KS = 'antam.tk', D = 'cfg/antam', APPK = ['dh', 'kho', 'giao', 'cc', 'kt', 'quy'];
+    var APPN = [['dh', 'Đóng hàng'], ['kho', 'Kho'], ['giao', 'Giao hàng'], ['cc', 'Chấm công'], ['kt', 'Kế toán bán hàng'], ['quy', 'Quỹ tiền mặt']];
+    var db = null, owner = false, T = { u: {}, ep: 0 }, me = null, box = null;
+    function ls(v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(KS) || 'null'); if (v) localStorage.setItem(KS, JSON.stringify(v)); else localStorage.removeItem(KS); } catch (e) { return null; } return null; }
+    function clean(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ''); }
+    function live() { return Object.keys(T.u).filter(function (n) { return T.u[n] && T.u[n].pw; }).sort(); }
+    function apps(u) { var o = {}; APPK.forEach(function (k) { var v = (u.apps || {})[k]; if (u.role === 'admin') o[k] = 'ql'; else if (v === 'nv' || v === 'ql' || (k === 'dh' && v === 'dp')) o[k] = v; }); return o; }
+    function pub(n, u) { return { id: 'g_' + n, name: n, label: u.label || n, role: u.role === 'admin' ? 'admin' : 'user', apps: apps(u) }; }
+    function hex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+    async function hash(k, salt, pw) {
+      var te = new TextEncoder();
+      if (k === 's') { var d = await crypto.subtle.digest('SHA-256', te.encode(salt + '|' + pw)); return btoa(String.fromCharCode.apply(null, new Uint8Array(d))); } // tài khoản chép từ Apps Script
+      var key = await crypto.subtle.importKey('raw', te.encode(String(pw)), 'PBKDF2', false, ['deriveBits']);
+      return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: te.encode(salt), iterations: 120000, hash: 'SHA-256' }, key, 256));
+    }
+    function fullApps(role, a) { var o = {}; APPK.forEach(function (k) { o[k] = role === 'admin' ? '' : (apps({ apps: a })[k] || ''); }); return o; }
+    async function mk(n, pw, role, label, a) {
+      var r = new Uint8Array(12); crypto.getRandomValues(r); var s = hex(r);
+      return { label: String(label || n).slice(0, 60), role: role === 'admin' ? 'admin' : 'user', apps: fullApps(role, a), salt: s, k: 'p', pw: await hash('p', s, pw),
+        at: new Date().toISOString(), by: me ? me.name : 'chủ trang' };
+    }
+    function sess(n, u) { ls({ n: n, sig: String(u.pw).slice(0, 16), exp: Date.now() + 30 * 864e5, iat: Date.now() }); }
+    function cur() { var s = ls(), u = s && T.u[s.n]; return u && u.pw && s.sig === String(u.pw).slice(0, 16) && s.exp > Date.now() && (s.iat || 0) >= (T.ep || 0) ? pub(s.n, u) : null; }
+    function save(patch) { return db.doc(D).update(patch).catch(function (e) { if (e && e.code === 'invalid_argument') return db.doc(D).set(Object.assign({ ep: 0 }, patch)); throw e; }); }
+    function isAdm() { return owner || !!(me && me.role === 'admin'); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function appsText(u) {
+      if (u.role === 'admin') return 'Chủ trang (tất cả)';
+      var a = apps(u), t = APPN.filter(function (x) { return a[x[0]]; }).map(function (x) { return x[1] + (a[x[0]] === 'ql' ? ' (QL)' : a[x[0]] === 'dp' ? ' (ĐP)' : ''); });
+      return t.length ? t.join(', ') : 'Chưa được vào phân hệ nào';
+    }
+    // thay đổi tài khoản đang dùng (đổi mật khẩu / quyền / bị xóa): mở lại trang
+    function check() { if (me && JSON.stringify(cur()) !== JSON.stringify(me)) { if (!cur()) ls(null); location.reload(); } }
+    function loginForm(done) {
+      var o = document.createElement('div'); o.id = 'hop-login';
+      o.innerHTML = '<form autocomplete="on"><b>AN TÂM</b><p>Đăng nhập tài khoản An Tâm</p>' +
+        '<label>Tên đăng nhập<input name="username" autocomplete="username" autocapitalize="none" required></label>' +
+        '<label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label>' +
+        '<button type="submit">Đăng nhập</button><div class="err" role="alert"></div>' +
+        '<small>Chưa có tài khoản: nhờ chủ trang tạo (thanh phân hệ › Tài khoản đăng nhập).</small></form>';
+      document.body.appendChild(o);
+      var f = o.querySelector('form'), er = o.querySelector('.err');
+      f.username.value = (ls() || {}).last || ''; (f.username.value ? f.password : f.username).focus();
+      f.onsubmit = async function (e) {
+        e.preventDefault(); er.textContent = 'Đang kiểm tra…';
+        try {
+          var n = clean(f.username.value), u = T.u[n], pw = f.password.value;
+          if (!u || !u.pw || (await hash(u.k || 'p', u.salt, pw)) !== u.pw) { er.textContent = 'Sai tên đăng nhập hoặc mật khẩu'; return; }
+          if (u.k !== 'p') { var nu = await mk(n, pw, u.role, u.label, u.apps); nu.by = u.by || ''; sess(n, nu); T.u[n] = nu; u = nu; save({ u: (function (x) { x[n] = nu; return x; })({}) }).catch(function (x) { console.warn('nâng cấp mã băm', x); }); } // nâng cấp mã băm (lỗi: vẫn đăng nhập, lần sau thử lại)
+          sess(n, u); o.remove(); done(pub(n, u));
+        } catch (x) { er.textContent = 'Không đăng nhập được: ' + ((x && x.message) || x); }
+      };
+    }
+    function panel() {
+      if (!box) {
+        box = document.createElement('div'); box.id = 'hop-tk'; box.hidden = true;
+        box.innerHTML = '<div class="box"><div class="top"><h2>Tài khoản đăng nhập</h2><button type="button" data-x>Đóng</button></div><p class="me"></p>' +
+          '<div class="mine"><h3>Đổi mật khẩu của tôi</h3><div class="row"><input type="password" data-old placeholder="Mật khẩu cũ" autocomplete="current-password">' +
+          '<input type="password" data-new placeholder="Mật khẩu mới" autocomplete="new-password"><button type="button" data-pw>Đổi</button></div></div>' +
+          '<div class="adm"><h3>Tài khoản trong trang</h3><table><thead><tr><th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Quyền · phân hệ được vào</th><th></th></tr></thead><tbody></tbody></table>' +
+          '<h3>Thêm / sửa tài khoản</h3><div class="row"><input data-n placeholder="Tên đăng nhập (không dấu)" autocapitalize="none"><input data-l placeholder="Tên hiển thị">' +
+          '<input type="password" data-p placeholder="Mật khẩu (để trống: giữ nguyên)" autocomplete="new-password"><select data-r><option value="user">Nhân viên</option><option value="admin">Chủ trang</option></select>' +
+          '<button type="button" class="pri" data-add>Lưu</button></div><p class="hint">Phân hệ được vào (chủ trang vào tất cả; <b>Quản lý</b>: cài đặt, duyệt, phân quyền trong phân hệ):</p><div class="row apps">' +
+          APPN.map(function (a) { return '<label>' + a[1] + '<select data-a="' + a[0] + '">' + (a[0] === 'dh' ? [['', 'Không vào'], ['nv', 'Nhập liệu'], ['dp', 'Điều phối'], ['ql', 'Quản lý']] : [['', 'Không vào'], ['nv', 'Nhân viên'], ['ql', 'Quản lý']])
+            .map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div></div>' +
+          '<div class="err" role="status"></div><p><button type="button" data-out>Đăng xuất</button></p></div>';
+        document.body.appendChild(box);
+        var q = function (s) { return box.querySelector(s); }, msg = function (t) { q('.err').textContent = t; };
+        var lock = function () { var ad = q('[data-r]').value === 'admin'; box.querySelectorAll('[data-a]').forEach(function (x) { x.disabled = ad; if (ad) x.value = 'ql'; }); };
+        var setApps = function (a) { box.querySelectorAll('[data-a]').forEach(function (x) { x.value = (a || {})[x.dataset.a] || ''; }); lock(); };
+        box.setApps = setApps;
+        q('[data-r]').onchange = lock;
+        q('[data-x]').onclick = function () { box.hidden = true; };
+        q('[data-out]').onclick = function () { ls(me ? { last: me.name } : null); location.reload(); };
+        q('[data-pw]').onclick = async function () {
+          if (!me) return; var u = T.u[me.name], nw = q('[data-new]').value;
+          try {
+            if ((await hash(u.k || 'p', u.salt, q('[data-old]').value)) !== u.pw) return msg('Mật khẩu cũ không đúng');
+            if (nw.length < 4) return msg('Mật khẩu cần ít nhất 4 ký tự');
+            msg('Đang lưu…'); var nu = await mk(me.name, nw, u.role, u.label, u.apps); nu.by = u.by || ''; sess(me.name, nu); T.u[me.name] = nu;
+            await save({ u: (function (x) { x[me.name] = nu; return x; })({}) }); q('[data-old]').value = q('[data-new]').value = ''; msg('Đã đổi mật khẩu.');
+          } catch (e) { msg('Chưa lưu được: ' + ((e && e.message) || e)); }
+        };
+        q('[data-add]').onclick = async function () {
+          var n = clean(q('[data-n]').value), pw = q('[data-p]').value, role = q('[data-r]').value, label = q('[data-l]').value.trim() || n, old = T.u[n], a = {};
+          box.querySelectorAll('[data-a]').forEach(function (x) { if (x.value) a[x.dataset.a] = x.value; });
+          if (!/^[a-z0-9._-]{2,30}$/.test(n)) return msg('Tên đăng nhập 2–30 ký tự: chữ không dấu, số, . _ -');
+          if ((!old || !old.pw || pw) && pw.length < 4) return msg('Mật khẩu cần ít nhất 4 ký tự');
+          if (me && n === me.name) role = me.role === 'admin' ? 'admin' : role;
+          try {
+            msg('Đang lưu…');
+            var nu = old && old.pw && !pw ? { label: label.slice(0, 60), role: role === 'admin' ? 'admin' : 'user', apps: fullApps(role, a), at: new Date().toISOString(), by: me ? me.name : 'chủ trang' } : await mk(n, pw, role, label, a);
+            await save({ u: (function (x) { x[n] = nu; return x; })({}) });
+            q('[data-n]').value = q('[data-l]').value = q('[data-p]').value = ''; q('[data-r]').value = 'user'; setApps({}); msg('Đã lưu tài khoản ' + n + '.');
+          } catch (e) { msg('Chưa lưu được: ' + ((e && e.message) || e)); }
+        };
+      }
+      fill(); box.hidden = false;
+    }
+    function fill() {
+      if (!box) return;
+      var q = function (s) { return box.querySelector(s); };
+      q('.me').textContent = me ? 'Đang đăng nhập: ' + me.label + ' (' + me.name + ') · ' + appsText(me) : owner ? 'Bạn là chủ trang claude.ai (vào tất cả phân hệ, không cần đăng nhập).' : 'Chưa đăng nhập.';
+      q('.mine').hidden = !me; q('.adm').hidden = !isAdm(); q('[data-out]').hidden = !me;
+      if (!isAdm()) return;
+      var tb = q('tbody'); tb.innerHTML = '';
+      live().forEach(function (n) {
+        var u = T.u[n], tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + esc(n) + '</td><td>' + esc(u.label || n) + '</td><td>' + esc(appsText(u)) + '</td><td><button type="button" data-e>Sửa</button> <button type="button" data-d>Xóa</button></td>';
+        tr.querySelector('[data-e]').onclick = function () { q('[data-n]').value = n; q('[data-l]').value = u.label || n; q('[data-r]').value = u.role === 'admin' ? 'admin' : 'user'; box.setApps(apps(u)); q('[data-p]').value = ''; q('[data-p]').focus(); };
+        tr.querySelector('[data-d]').onclick = function () {
+          if (me && n === me.name) { q('.err').textContent = 'Không tự xóa tài khoản đang dùng'; return; }
+          if (confirm('Xóa tài khoản ' + n + '?')) save({ u: (function (x) { x[n] = null; return x; })({}) }).catch(function (e) { q('.err').textContent = 'Chưa xóa được: ' + ((e && e.message) || e); });
+        };
+        tb.appendChild(tr);
+      });
+      if (!live().length) tb.innerHTML = '<tr><td colspan="4">Chưa có tài khoản – trang đang dùng như cũ (mỗi phân hệ đăng nhập riêng). Tạo tài khoản đầu tiên ở dưới.</td></tr>';
+    }
+    return (async function () {
+      if (!window.claude || !window.claude.use) return null;
+      db = await window.claude.use('db'); if (!db) return null;
+      try { var us = await window.claude.use('user'); owner = !!(us && await us.isOwner()); } catch (e) { owner = false; }
+      await new Promise(function (ok) {
+        var got = false;
+        db.doc(D).onSnapshot(function (sn) {
+          var d = (sn.exists && sn.data()) || {}; T = { u: d.u || {}, ep: d.ep || 0 };
+          if (!got) { got = true; ok(); } else { check(); fill(); }
+        }, function (e) { console.warn('tài khoản An Tâm', e); if (!got) { got = true; ok(); } });
+      });
+      me = cur(); if (!me && ls() && ls().n) ls({ last: ls().n });
+      if (me || owner || live().length) { btn.hidden = false; btn.onclick = function () { sideOpen(false); panel(); }; }
+      if (me || owner || !live().length) return me;
+      return new Promise(function (ok) { loginForm(function (a) { me = a; btn.hidden = false; btn.onclick = function () { sideOpen(false); panel(); }; ok(a); }); });
+    })();
+  }
+  // tài khoản đăng nhập của trang: bản Google Apps Script (máy chủ) hoặc claude.ai (cfg/antam)
   var gasTk = document.getElementById('hop-gas-tk');
-  try { if (window.ANTAM_GAS && parent.antamGas) { gasTk.hidden = false; gasTk.onclick = function () { sideOpen(false); parent.antamGas.accounts(); }; } } catch (e) { /* bỏ qua */ }
+  function startShell() {
   if (ACC) {
     Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { if (!allowed(b.dataset.app)) b.hidden = true; });
     // nhóm không còn phân hệ nào: ẩn tiêu đề nhóm
@@ -480,6 +635,11 @@ HOP_JS = r"""
   Array.prototype.forEach.call(document.querySelectorAll('#hop-side [data-app], #hop-pick [data-app]'), function (b) { b.onclick = function () { open(b.dataset.app); sideOpen(false); }; });
   document.body.classList.add('hop-on'); shell.hidden = false;
   open(get() || 'home');
+  }
+  if (window.ANTAM_GAS) {
+    try { if (parent.antamGas) { gasTk.hidden = false; gasTk.onclick = function () { sideOpen(false); parent.antamGas.accounts(); }; } } catch (e) { /* bỏ qua */ }
+    startShell();
+  } else hopTk(gasTk).then(function (a) { ACC = a && a.apps ? a : null; startShell(); }, function (e) { console.warn('tài khoản An Tâm', e); startShell(); });
   // ảnh giao hàng cũ (kho ảnh trang claude.ai, mã "a:<mã>") đã chép thành tệp antam-anh-cu-*.json trong thư mục Apps Script:
   // máy của chủ trang tự nhập 1 lần vào dữ liệu An Tâm (kho/TP/anh/c<mã>), các trang tự đọc ảnh theo mã cũ
   var ANH_CU = ['1ZlJQfxb2HdVHJVXlCTQr81gHyCQQpUxk', '1EbU8guW7SlFxV9UFHoZl9Go45FBjhKqd', '1tUIMVCNBNs9xMV6_qz1QeZ01OimZ6uSF', '1BS7U-gK9UDlg5KkyQIsh5pWrTWWvEBHt', '11yL7hlnMHvNsS01P3jWsj5f7-yGUtBWQ'];
