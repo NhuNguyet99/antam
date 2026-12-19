@@ -9468,6 +9468,21 @@ async function refreshPend() {
   if (before !== undefined && r.count > before) toast(`Có ${r.count - before} phiếu điều chỉnh mới chờ bạn duyệt (mục Duyệt phiếu).`);
   pendLast[wh] = r.count;
 }
+// Máy khác vừa đổi dữ liệu → tự tải lại; nếu đang sửa dở / đang mở hộp thoại / đang gõ thì chỉ hiện nút ↻ và thử lại sau.
+let kAutoT = 0;
+function kAutoRefresh() {
+  clearTimeout(kAutoT);
+  kAutoT = setTimeout(async () => {
+    const b = $('#refresh-btn');
+    const ae = document.activeElement;
+    const busy = S.dirty || $('.modal') || document.hidden || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+    if (busy) { if (b) b.hidden = false; kAutoT = setTimeout(kAutoRefresh, 5000); return; }
+    if (b) b.hidden = true;
+    const y = window.scrollY;
+    try { await loadMeta(); await render(); window.scrollTo(0, y); } catch (e) { console.warn('tự tải lại', e); if (b) b.hidden = false; }
+  }, 800);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#refresh-btn')?.hidden) kAutoRefresh(); });
 async function render() {
   const { path, q } = parseHash();
   document.body.classList.remove('nav-open');
@@ -12304,7 +12319,7 @@ async function exitGiaoMode() {
   document.body.classList.remove('gh-mode');
   const el = document.getElementById('gh-root');
   if (el) { el.hidden = true; el.innerHTML = ''; }
-  Backend.onRemote(() => { const b = $('#refresh-btn'); if (b) b.hidden = false; });
+  Backend.onRemote(kAutoRefresh);
   if (!S.meta) return bootKho();
   await loadMeta();
   document.title = 'Kho An Tâm';
@@ -12518,7 +12533,7 @@ async function bootKho() {
       if (!(await staffGate())) return;
       if (!S.user && Backend.myName) { S.user = Backend.myName; store('user', S.user); }
       await Backend.setWh(S.wh);
-      Backend.onRemote(() => { const b = $('#refresh-btn'); if (b) b.hidden = false; });
+      Backend.onRemote(kAutoRefresh);
       if (VIEW) {
         document.body.classList.add('readonly');
         const vb = $('#view-badge');
