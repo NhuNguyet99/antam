@@ -5653,7 +5653,37 @@ const Backend = (() => {
     } finally { st.lastLocal = Date.now(); }
   }
   // Gộp một phần vào tài liệu (tạo mới nếu chưa có, có khóa ngắn để 2 người tạo cùng lúc không đè nhau)
+  /* Bản Apps Script: ghi gộp thẳng lên máy chủ và chờ máy chủ xác nhận (không ghi lạc quan trên máy).
+     Tránh lỗi 2 máy cùng tạo tài liệu ngày mới (phiếu đầu ngày): máy sau ghi đè mất phiếu của máy trước. */
+  function gasRun() {
+    if (!window.ANTAM_GAS) return null;
+    let w = window;
+    for (let i = 0; i < 5 && w; i++) {
+      try { if (w.google && w.google.script && w.google.script.run) return w.google.script.run; } catch (e) { return null; }
+      if (w === w.parent) break; w = w.parent;
+    }
+    return null;
+  }
+  function gasWrite(ops) {
+    const run = gasRun(); let tok = '';
+    try { tok = localStorage.getItem('antam.gas.token') || ''; } catch (e) { tok = ''; }
+    if (!run || !tok) return null;
+    return new Promise((ok, no) => run.withSuccessHandler(s => { try { ok((JSON.parse(s).res || [])[0] || {}); } catch (e) { no(e); } })
+      .withFailureHandler(e => no(Object.assign(new Error((e && e.message) || String(e)), { code: 'unavailable' }))).write(tok, JSON.stringify(ops)));
+  }
+  async function gasMerge(r, patch, base) {
+    const p = r.path;
+    let x = await gasWrite([['update', p, patch]]);
+    if (x.err && /chưa có/.test(x.err)) {
+      x = await gasWrite([['set', p, deepMerge(clone(base || {}), patch), 0.5]]); // chỉ tạo khi máy chủ chưa có
+      if (x.err && x.code === 'conflict') x = await gasWrite([['update', p, patch]]); // máy khác vừa tạo: gộp vào
+    }
+    if (x.err) throw Object.assign(new Error('Máy chủ chưa lưu được: ' + x.err), { code: x.code === 'retry' ? 'unavailable' : x.code });
+  }
   async function mergeInto(r, patch, base) {
+    if (r && r.path && !/^(kho\/TP\/anh|giaoanh|kho\/TP\/hanhtrinh|log|errlog|apps\/[a-z]+\/errlog)\//.test(r.path) && gasRun()) {
+      await write(() => gasMerge(r, patch, base)); return;
+    }
     await write(async () => {
       try { await r.update(patch); return; } catch (e) { if (!e || e.code !== 'invalid_argument') throw e; }
       const snap = await r.get();

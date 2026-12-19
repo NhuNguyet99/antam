@@ -47,6 +47,7 @@ function page(from, len) {
 /* ======================================================= cài đặt */
 // Chạy 1 lần (chạy lại không tạo trùng): tạo bảng dữ liệu, chép dữ liệu cũ (antam-import.json nếu có), tạo tài khoản chủ trang.
 function caiDat() {
+  propsDoi_();
   const P = PropertiesService.getScriptProperties();
   if (!P.getProperty('secret')) P.setProperty('secret', Utilities.getUuid() + Utilities.getUuid());
   let ss = null;
@@ -63,6 +64,7 @@ function caiDat() {
   const def = ss.getSheetByName('Sheet1') || ss.getSheetByName('Trang tính1');
   if (def && ss.getSheets().length > 2) ss.deleteSheet(def);
   if (!P.getProperty('rev')) P.setProperty('rev', '1');
+  propsDoi_();
   const imp = nhapDuLieu_();
   const users = users_();
   let pass = '';
@@ -115,10 +117,26 @@ function nhapDuLieu_() {
 
 /* ======================================================= tài khoản đăng nhập */
 // lượt hỏi thay đổi (poll) đọc mọi thuộc tính 1 lần (nhanh, ít tốn hạn mức)
+// Google giới hạn số lần đọc / ghi thuộc tính mỗi ngày: đọc 1 lần mỗi lượt gọi, giữ bản sao 2 phút trong bộ nhớ đệm
 let PM_ = null;
-const pv_ = k => (PM_ ? PM_[k] : PropertiesService.getScriptProperties().getProperty(k));
+function pm_() {
+  if (PM_) return PM_;
+  const C = CacheService.getScriptCache();
+  try { const s = C.get('props'); if (s) return (PM_ = JSON.parse(s)); } catch (e) { /* bỏ qua */ }
+  PM_ = PropertiesService.getScriptProperties().getProperties();
+  try { C.put('props', JSON.stringify(PM_), 120); } catch (e) { /* bỏ qua */ }
+  return PM_;
+}
+function propsDoi_() { PM_ = null; try { CacheService.getScriptCache().remove('props'); } catch (e) { /* bỏ qua */ } }
+const pv_ = k => {
+  if (k !== 'rev') return pm_()[k];
+  let c = null; try { c = CacheService.getScriptCache().get('rev'); } catch (e) { c = null; }
+  // bộ nhớ đệm mất số phiên bản: đọc thẳng (hiếm)
+  if (c === null) return String(Number(PropertiesService.getScriptProperties().getProperty('rev')) || 0);
+  return String(Math.max(Number(c) || 0, Number(pm_().rev) || 0));
+};
 function users_() { return JSON.parse(pv_('users') || '{}'); }
-function saveUsers_(u) { PropertiesService.getScriptProperties().setProperty('users', JSON.stringify(u)); }
+function saveUsers_(u) { PropertiesService.getScriptProperties().setProperty('users', JSON.stringify(u)); propsDoi_(); }
 function hash_(salt, pass) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pass, Utilities.Charset.UTF_8)); }
 function mkUser_(name, pass, role, label) { const salt = Utilities.getUuid(); return { salt, h: hash_(salt, pass), role: role === 'admin' ? 'admin' : 'user', label: String(label || name).slice(0, 60) }; }
 function sign_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, pv_('secret'))); }
@@ -178,7 +196,7 @@ function accounts(token, q) {
 
 /* ======================================================= dữ liệu */
 function sheet_(k) {
-  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('sheet'));
+  const ss = SpreadsheetApp.openById(pv_('sheet'));
   return ss.getSheetByName(k === 'lazy' ? 'Ảnh – hành trình' : 'Dữ liệu');
 }
 function folder_() { return DriveApp.getFolderById(FOLDER_ID); }
@@ -228,7 +246,7 @@ function matKhauMoi() {
 function nhapLai() {
   ['main', 'lazy'].forEach(k => { const sh = sheet_(k); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getMaxColumns()).clearContent(); });
   const P = PropertiesService.getScriptProperties();
-  P.setProperty('gen', String(Date.now())); P.setProperty('rev', String(rev_() + 1)); revPing_(rev_());
+  P.setProperty('gen', String(Date.now())); P.setProperty('rev', String(rev_() + 1)); propsDoi_(); revPing_(rev_());
   console.log('Đã chép lại ' + nhapDuLieu_() + ' tài liệu từ antam-import.json mới nhất.');
 }
 
@@ -272,7 +290,7 @@ function write_(me, ops) {
   lock.waitLock(25000);
   try {
     const P = PropertiesService.getScriptProperties();
-    let rev = rev_();
+    let rev = Math.max(Number(P.getProperty('rev')) || 0, rev_()); // trong khóa: đọc thẳng, không dùng bản sao
     const sheets = {}, idx = {};
     const load = k => {
       if (sheets[k]) return;
@@ -338,7 +356,7 @@ function ce_(code, msg) { const e = new Error(msg); e.code = code; return e; }
 // thay đổi từ người khác kể từ phiên bản `since`: {rev, ch:{đường dẫn: nội dung|null}, lazy:[đường dẫn]}
 // wait > 0: chưa có gì mới thì giữ lượt hỏi tới `wait` ms, có người ghi là trả về ngay (các máy thấy thay đổi sau ~1 giây)
 function poll(token, since, wait) {
-  PM_ = PropertiesService.getScriptProperties().getProperties();
+  PM_ = null;
   try { return poll_(token, Number(since) || 0, Math.min(Number(wait) || 0, 20000)); } finally { PM_ = null; }
 }
 function poll_(token, since, wait) {
@@ -350,7 +368,6 @@ function poll_(token, since, wait) {
       Utilities.sleep(300);
       if ((Number(C.get('rev')) || 0) > since) break;
     }
-    PM_ = PropertiesService.getScriptProperties().getProperties();
     rev = rev_();
   }
   if (rev <= since) return JSON.stringify({ rev, db: dbId_(), lp: 1 });
