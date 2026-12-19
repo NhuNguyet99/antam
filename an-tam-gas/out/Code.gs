@@ -5,7 +5,7 @@
    Cài đặt: xem HUONG-DAN.md (dán tệp này vào Apps Script › chạy caiDat 1 lần › Triển khai › Ứng dụng web:
    Thực thi dưới dạng Tôi, Ai có quyền truy cập: Bất kỳ ai). Đăng nhập bằng tài khoản tạo trong trang (không dùng tài khoản Google). */
 
-const FOLDER_ID = '1FykNngJglz6Sl4Suvc25EI_ZfF-_dx_j';      // thư mục Drive "An Tâm (Apps Script)"
+const FOLDER_ID = '__FOLDER_ID__';      // thư mục Drive "An Tâm (Apps Script)"
 const TZ = 'Asia/Ho_Chi_Minh';
 const CHUNK = 40000;                     // ký tự mỗi ô (giới hạn ô Google Sheets 50 000)
 // tài liệu nặng (ảnh, hành trình GPS, nhật ký lỗi): không nạp sẵn lúc mở trang, đọc khi cần
@@ -132,7 +132,10 @@ const pv_ = k => {
   if (k !== 'rev') return pm_()[k];
   let c = null; try { c = CacheService.getScriptCache().get('rev'); } catch (e) { c = null; }
   // bộ nhớ đệm mất số phiên bản: đọc thẳng (hiếm)
-  if (c === null) return String(Number(PropertiesService.getScriptProperties().getProperty('rev')) || 0);
+  if (c === null) {
+    let sv = 0; try { sv = Number(revCell_().getValue()) || 0; } catch (e) { sv = 0; }
+    return String(Math.max(sv, Number(PropertiesService.getScriptProperties().getProperty('rev')) || 0));
+  }
   return String(Math.max(Number(c) || 0, Number(pm_().rev) || 0));
 };
 function users_() { return JSON.parse(pv_('users') || '{}'); }
@@ -216,6 +219,12 @@ function rows_(k) {
   return n > 0 ? sh.getRange(2, 1, n, sh.getLastColumn()).getValues() : [];
 }
 const rev_ = () => Number(pv_('rev')) || 1;
+// số phiên bản lưu cả trong bảng (trang 'rev' ô A1): khi Google hết hạn mức ghi thuộc tính vẫn ghi dữ liệu được
+function revCell_() {
+  const ss = SpreadsheetApp.openById(pv_('sheet'));
+  return (ss.getSheetByName('rev') || ss.insertSheet('rev')).getRange('A1');
+}
+function propSet_(k, v) { try { PropertiesService.getScriptProperties().setProperty(k, v); } catch (e) { console.warn('thuộc tính ' + k + ': ' + e.message); } }
 // báo phiên bản mới cho các lượt hỏi đang chờ (bộ nhớ đệm, đọc rất nhanh)
 const revPing_ = rev => { try { CacheService.getScriptCache().put('rev', String(rev), 21600); } catch (e) { /* bỏ qua */ } };
 
@@ -290,7 +299,8 @@ function write_(me, ops) {
   lock.waitLock(25000);
   try {
     const P = PropertiesService.getScriptProperties();
-    let rev = Math.max(Number(P.getProperty('rev')) || 0, rev_()); // trong khóa: đọc thẳng, không dùng bản sao
+    const rc = revCell_();
+    let rev = Math.max(Number(P.getProperty('rev')) || 0, Number(rc.getValue()) || 0, rev_()); // trong khóa: đọc thẳng
     const sheets = {}, idx = {};
     const load = k => {
       if (sheets[k]) return;
@@ -340,7 +350,8 @@ function write_(me, ops) {
         return { err: e.message, code: 'retry' };
       }
     });
-    P.setProperty('rev', String(rev));
+    rc.setValue(rev);
+    propSet_('rev', String(rev));
     SpreadsheetApp.flush();
     revPing_(rev);
     return JSON.stringify({ rev, res });
@@ -583,7 +594,7 @@ async function mtRun_(store, rev0) {
           if (lastOut.h === h && lastOut.id) return Promise.resolve({ payload: { id: lastOut.id, title: lastOut.title } });
           const r = tool_(server, name, args);
           made[r.id] = 1; pushed++;
-          P.setProperty('mt-out', JSON.stringify({ h, id: r.id, title: r.title }));
+          propSet_('mt-out', JSON.stringify({ h, id: r.id, title: r.title }));
           return Promise.resolve({ payload: r });
         }
         if (server === 'Google Drive' && name === 'trash_file') { if (made[args.fileId]) tool_(server, name, args); return Promise.resolve({ payload: {} }); }
@@ -662,7 +673,7 @@ async function mtRun_(store, rev0) {
   }
   let inMod = '';
   try { inMod = DriveApp.getFileById((store['config/gas'] || {}).inFile).getLastUpdated().toISOString(); } catch (e) { inMod = '?'; }
-  P.setProperty('mt', JSON.stringify({ rev: conflicts ? 0 : revOut, inMod, at: Date.now(), n: queue.length, out: pushed, s: Math.round((Date.now() - t0) / 1000) }));
+  propSet_('mt', JSON.stringify({ rev: conflicts ? 0 : revOut, inMod, at: Date.now(), n: queue.length, out: pushed, s: Math.round((Date.now() - t0) / 1000) }));
   C.remove('mt-run');
   const res = { nhan: (sy && sy.n) || 0, gui: (sy && sy.pushed) || 0, ghi: queue.length, docs: Object.keys(touched).slice(0, 12), antamOut: pushed, trungLap: conflicts, giay: Math.round((Date.now() - t0) / 1000), loi: (sy && sy.err) || st.err || '', ghiChu: logs.slice(0, 15) };
   console.log('Máy trực: ' + JSON.stringify(res));

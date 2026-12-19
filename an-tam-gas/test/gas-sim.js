@@ -23,6 +23,7 @@ function makeGas() {
   function range(sh, r, c, nr, nc) {
     return {
       getValues: () => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) { const v = (sh.cells[r - 1 + i] || [])[c - 1 + j]; row.push(v === undefined ? '' : v); } out.push(row); } return out; },
+      getValue() { return this.getValues()[0][0]; }, setValue(v) { return this.setValues([[v]]); },
       getDisplayValues() { return this.getValues().map(x => x.map(String)); },
       setValues: v => { v.forEach((row, i) => row.forEach((x, j) => { if (typeof x === 'string' && x.length > 50000) throw new Error('Ô vượt 50000 ký tự'); (sh.cells[r - 1 + i] = sh.cells[r - 1 + i] || [])[c - 1 + j] = typeof x === 'number' ? String(x) : x; })); sh.maxCol = Math.max(sh.maxCol, c - 1 + nc); },
       setNumberFormat() { return this; },
@@ -33,7 +34,7 @@ function makeGas() {
     const lastRow = () => { for (let i = sh.cells.length; i > 0; i--) if ((sh.cells[i - 1] || []).some(x => x !== '' && x !== undefined)) return i; return 0; };
     const lastCol = () => Math.max(0, ...sh.cells.map(r => { for (let j = (r || []).length; j > 0; j--) if (r[j - 1] !== '' && r[j - 1] !== undefined) return j; return 0; }));
     return { getName: () => sh.name, getLastRow: lastRow, getLastColumn: lastCol, getMaxColumns: () => sh.maxCol,
-      insertColumnsAfter: (a, k) => { sh.maxCol += k; }, setFrozenRows() {}, getRange: (r, c, nr, nc) => range(sh, r, c, nr || 1, nc || 1),
+      insertColumnsAfter: (a, k) => { sh.maxCol += k; }, setFrozenRows() {}, getRange: (r, c, nr, nc) => { if (typeof r === 'string') { const m = /^([A-Z])(\d+)$/.exec(r); return range(sh, Number(m[2]), m[1].charCodeAt(0) - 64, 1, 1); } return range(sh, r, c, nr || 1, nc || 1); },
       getDataRange: () => range(sh, 1, 1, lastRow(), lastCol()) };
   }
   function ss(sid) {

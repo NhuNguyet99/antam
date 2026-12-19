@@ -33,3 +33,13 @@ assert(r.ch && r.ch['a/z']);
 // 4) phiên sai vẫn bị chặn
 assert.throws(() => g.api.poll('x|1|2|3', 0, 0));
 console.log('OK');
+// 4) Google hết hạn mức ghi thuộc tính: vẫn ghi được dữ liệu, máy khác vẫn thấy (số phiên bản lưu trong bảng)
+const P0 = g.G.PropertiesService.getScriptProperties;
+g.G.PropertiesService.getScriptProperties = () => Object.assign(P0(), { setProperty: () => { throw new Error('Service invoked too many times for one day: properties'); } });
+const before = JSON.parse(g.api.poll(token, 0, 0)).rev;
+const w = JSON.parse(g.api.write(token, JSON.stringify([['set', 'a/q', { v: 9 }]])));
+g.G.CacheService.getScriptCache().remove('rev');
+r = JSON.parse(g.api.poll(token, before, 0));
+console.log('hết hạn mức thuộc tính: ghi', JSON.stringify(w.res), '| máy khác thấy', JSON.stringify(r.ch));
+assert(w.res[0].ok !== undefined || !w.res[0].err); assert(r.ch && r.ch['a/q'] && r.ch['a/q'].v === 9 && r.rev > before);
+console.log('OK hạn mức');
