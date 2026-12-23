@@ -12720,7 +12720,14 @@ function showStaffLogin(msg) {
   };
 }
 function accountMenu() {
-  if (window.ANTAM_ACC) return toast('Đang dùng tài khoản An Tâm: ' + (S.account.name || S.account.user) + ' – đổi mật khẩu / quyền ở thanh phân hệ › Tài khoản đăng nhập.');
+  if (window.ANTAM_ACC) {
+    const lo = (() => { try { return parent.antamLogout; } catch (e) { return null; } })();
+    const { root, close } = openModal({ title: '👤 ' + (S.account.name || S.account.user),
+      body: `<p class="small" style="margin-top:0">Đang dùng tài khoản An Tâm. Đổi mật khẩu / phân quyền ở thanh phân hệ › 🔑 Tài khoản đăng nhập.</p>${lo ? '<div class="toolbar"><button class="btn danger" id="ac-out">Đăng xuất</button></div>' : ''}` });
+    const b = $('#ac-out', root);
+    if (b) b.onclick = async () => { if (S.dirty && !(await ask('Có thay đổi chưa lưu. Vẫn đăng xuất?'))) return; S.dirty = false; close(); lo(); };
+    return;
+  }
   const { root, close } = openModal({
     title: '👤 ' + (S.account.name || S.account.user),
     body: `<p class="small" style="margin-top:0">Tên đăng nhập: <b>${esc(S.account.user)}</b> · <span class="badge ${S.account.admin ? 'ok' : ''}">${esc(roleOfPerms(permsOf(S.account)))}</span></p>
@@ -16278,6 +16285,8 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
         } catch (x) { er.textContent = 'Không đăng nhập được: ' + ((x && x.message) || x); }
       };
     }
+    function out() { ls(me ? { last: me.name } : null); location.reload(); }
+    window.antamLogout = function () { out(); };
     function panel() {
       if (!box) {
         box = document.createElement('div'); box.id = 'hop-tk'; box.hidden = true;
@@ -16298,7 +16307,7 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
         box.setApps = setApps;
         q('[data-r]').onchange = lock;
         q('[data-x]').onclick = function () { box.hidden = true; };
-        q('[data-out]').onclick = function () { ls(me ? { last: me.name } : null); location.reload(); };
+        q('[data-out]').onclick = function () { if (me) return out(); box.hidden = true; loginForm(function () { location.reload(); }); };
         q('[data-pw]').onclick = async function () {
           if (!me) return; var u = T.u[me.name], nw = q('[data-new]').value;
           try {
@@ -16328,7 +16337,7 @@ let rt = 0; const rerender = () => { clearTimeout(rt); rt = setTimeout(render, 6
       if (!box) return;
       var q = function (s) { return box.querySelector(s); };
       q('.me').textContent = me ? 'Đang đăng nhập: ' + me.label + ' (' + me.name + ') · ' + appsText(me) : owner ? 'Bạn là chủ trang claude.ai (vào tất cả phân hệ, không cần đăng nhập).' : 'Chưa đăng nhập.';
-      q('.mine').hidden = !me; q('.adm').hidden = !isAdm(); q('[data-out]').hidden = !me;
+      q('.mine').hidden = !me; q('.adm').hidden = !isAdm(); q('[data-out]').hidden = !me && !owner; q('[data-out]').textContent = me ? 'Đăng xuất (' + me.name + ')' : 'Đăng nhập bằng tài khoản nhân viên';
       if (!isAdm()) return;
       var tb = q('tbody'); tb.innerHTML = '';
       var all = Object.keys(T.u).filter(function (n) { return T.u[n]; }).sort();

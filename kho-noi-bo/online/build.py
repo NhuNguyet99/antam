@@ -532,6 +532,8 @@ HOP_JS = r"""
         } catch (x) { er.textContent = 'Không đăng nhập được: ' + ((x && x.message) || x); }
       };
     }
+    function out() { ls(me ? { last: me.name } : null); location.reload(); }
+    window.antamLogout = function () { out(); };
     function panel() {
       if (!box) {
         box = document.createElement('div'); box.id = 'hop-tk'; box.hidden = true;
@@ -552,7 +554,7 @@ HOP_JS = r"""
         box.setApps = setApps;
         q('[data-r]').onchange = lock;
         q('[data-x]').onclick = function () { box.hidden = true; };
-        q('[data-out]').onclick = function () { ls(me ? { last: me.name } : null); location.reload(); };
+        q('[data-out]').onclick = function () { if (me) return out(); box.hidden = true; loginForm(function () { location.reload(); }); };
         q('[data-pw]').onclick = async function () {
           if (!me) return; var u = T.u[me.name], nw = q('[data-new]').value;
           try {
@@ -582,7 +584,7 @@ HOP_JS = r"""
       if (!box) return;
       var q = function (s) { return box.querySelector(s); };
       q('.me').textContent = me ? 'Đang đăng nhập: ' + me.label + ' (' + me.name + ') · ' + appsText(me) : owner ? 'Bạn là chủ trang claude.ai (vào tất cả phân hệ, không cần đăng nhập).' : 'Chưa đăng nhập.';
-      q('.mine').hidden = !me; q('.adm').hidden = !isAdm(); q('[data-out]').hidden = !me;
+      q('.mine').hidden = !me; q('.adm').hidden = !isAdm(); q('[data-out]').hidden = !me && !owner; q('[data-out]').textContent = me ? 'Đăng xuất (' + me.name + ')' : 'Đăng nhập bằng tài khoản nhân viên';
       if (!isAdm()) return;
       var tb = q('tbody'); tb.innerHTML = '';
       var all = Object.keys(T.u).filter(function (n) { return T.u[n]; }).sort();

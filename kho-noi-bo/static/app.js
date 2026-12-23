@@ -3939,7 +3939,14 @@ function showStaffLogin(msg) {
   };
 }
 function accountMenu() {
-  if (window.ANTAM_ACC) return toast('Đang dùng tài khoản An Tâm: ' + (S.account.name || S.account.user) + ' – đổi mật khẩu / quyền ở thanh phân hệ › Tài khoản đăng nhập.');
+  if (window.ANTAM_ACC) {
+    const lo = (() => { try { return parent.antamLogout; } catch (e) { return null; } })();
+    const { root, close } = openModal({ title: '👤 ' + (S.account.name || S.account.user),
+      body: `<p class="small" style="margin-top:0">Đang dùng tài khoản An Tâm. Đổi mật khẩu / phân quyền ở thanh phân hệ › 🔑 Tài khoản đăng nhập.</p>${lo ? '<div class="toolbar"><button class="btn danger" id="ac-out">Đăng xuất</button></div>' : ''}` });
+    const b = $('#ac-out', root);
+    if (b) b.onclick = async () => { if (S.dirty && !(await ask('Có thay đổi chưa lưu. Vẫn đăng xuất?'))) return; S.dirty = false; close(); lo(); };
+    return;
+  }
   const { root, close } = openModal({
     title: '👤 ' + (S.account.name || S.account.user),
     body: `<p class="small" style="margin-top:0">Tên đăng nhập: <b>${esc(S.account.user)}</b> · <span class="badge ${S.account.admin ? 'ok' : ''}">${esc(roleOfPerms(permsOf(S.account)))}</span></p>
