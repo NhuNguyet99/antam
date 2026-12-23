@@ -8874,26 +8874,33 @@ async function gasSync(ask) {
       if (stt !== 'granted') return (gasSync.last = { err: stt === 'denied' ? GPS_ERR.not_in_manifest : 'Bấm "Đồng bộ ngay" (lần đầu claude.ai hỏi cho phép dùng Google Drive).', wait: true });
     }
     const tool = (name, args) => mcp.callTool(GPS_DRIVE, name, args, { cache: false }).then(r => r.payload || {});
-    let n = 0, pushed = 0;
-    // 1) kết quả giao từ trang Google
+    let n = 0, pushed = 0, pullErr = '';
+    // 1) kết quả giao từ trang Google (lỗi ở bước này không chặn bước 2 gửi tuyến)
+    try {
     const meta = await tool('get_file_metadata', { fileId: cfg.inFile, excludeContentSnippets: true });
     if (ask || gasSync.need || !meta.modifiedTime || meta.modifiedTime !== gasSync.mod) {
       const state = JSON.parse(b64text((await tool('download_file_content', { fileId: cfg.inFile })).content) || '{}');
       let r = await api('POST', '/gas/import', { state });
       n += r.n || 0;
       if ((r.need || []).length) {
-        for (const gid of r.need.slice(0, 6)) {
-          const info = (state.photos || {})[gid] || {};
-          const dl = await tool('download_file_content', { fileId: gid });
-          await api('POST', '/gas/photo', { gid, date: info.date || '', key: info.key || '', data: 'data:image/jpeg;base64,' + String(dl.content || '') });
+        const bad = gasSync.bad = gasSync.bad || {};
+        for (const gid of r.need.filter(g => !bad[g]).slice(0, 6)) {
+          // ảnh tải không được (đã xóa / không có quyền): bỏ qua ảnh đó, không chặn cả lượt đồng bộ
+          try {
+            const info = (state.photos || {})[gid] || {};
+            const dl = await tool('download_file_content', { fileId: gid });
+            if (!dl.content) throw new Error('tệp trống');
+            await api('POST', '/gas/photo', { gid, date: info.date || '', key: info.key || '', data: 'data:image/jpeg;base64,' + String(dl.content || '') });
+          } catch (e) { bad[gid] = 1; console.warn('ảnh giao hàng', gid, e); }
         }
         r = await api('POST', '/gas/import', { state });
         n += r.n || 0;
       }
-      gasSync.need = (r.need || []).length > 0;
+      gasSync.need = (r.need || []).some(g => !(gasSync.bad || {})[g]);
       gasSync.mod = meta.modifiedTime;
       if (n) await api('POST', '/gas/mark', { pull: { mod: meta.modifiedTime || '', n } });
     }
+    } catch (e) { pullErr = (e && (e.message || e.code)) || String(e); console.warn('nhận kết quả giao', e); }
     // 2) tuyến, đơn, tài khoản giao hàng cho trang Google (chỉ ghi khi có thay đổi)
     const ex = await api('GET', '/gas/export');
     if (!Object.keys(ex.drivers || {}).length) throw new Error('chưa đọc được danh sách người giao – không gửi tệp trống sang Giao hàng');
@@ -8906,7 +8913,7 @@ async function gasSync(ask) {
       gasSync.prev = f.id || ''; gasSync.hash = h; pushed = 1;
       await api('POST', '/gas/mark', { push: { n: Object.keys(ex.days || {}).length } });
     }
-    return (gasSync.last = { err: '', at: Date.now(), n, pushed, total: ((gasSync.last && gasSync.last.total) || 0) + n });
+    return (gasSync.last = { err: pullErr ? 'Đã gửi tuyến; chưa nhận được kết quả giao: ' + pullErr : '', at: Date.now(), n, pushed, total: ((gasSync.last && gasSync.last.total) || 0) + n });
   } catch (e) {
     return (gasSync.last = { err: GPS_ERR[e && e.code] ? GPS_ERR[e.code].replace(/GPS An Tâm|GPS/g, 'Giao hàng trên Google') : ('Chưa đồng bộ được: ' + ((e && (e.message || e.code)) || e) + ' – tự thử lại sau 1 phút.') });
   } finally { gasSync.busy = false; }

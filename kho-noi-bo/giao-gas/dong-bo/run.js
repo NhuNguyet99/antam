@@ -8,7 +8,7 @@
 // node run.js PAGE.html DATA_DIR DRIVE_DIR OUT_DIR
 //   DATA_DIR : tài liệu An Tâm, dạng <đường dẫn collection>/<mã>.json (như ArtifactData out_dir)
 //   DRIVE_DIR: giao-in.json, meta.json {modifiedTime}, anh/<mã tệp Drive>.jpg (ảnh người giao chụp)
-//   OUT_DIR  : writes.json [{op, collection, doc_id, file_path}], antam-out.json (nếu trang xuất), report.json
+//   OUT_DIR  : writes.json [{op: 'set', path, file_path, ifVersion}] (dùng thẳng cho db_write_files), antam-out.json (nếu trang xuất), report.json
 // node run.js anh DATA_DIR giao-in.json  → in danh sách mã tệp ảnh Drive (g:…) chưa chép về An Tâm (cần tải vào DRIVE_DIR/anh/<mã>.jpg)
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -62,6 +62,8 @@ function diff(a, b) {
 
 (async () => {
   const seed = walk(DATA);
+  // version từng tài liệu (todir.py ghi ra DATA/../versions.json)
+  const VER = (() => { try { return JSON.parse(fs.readFileSync(path.join(DATA, '..', 'versions.json'), 'utf8')); } catch (e) { return {}; } })();
   const gas = seed['config/gas'] || {};
   if (!gas.folder || !gas.inFile) throw new Error('config/gas chưa có folder / inFile');
   const inPath = path.join(DRIVE, 'giao-in.json');
@@ -109,8 +111,9 @@ function diff(a, b) {
     if (same(seed[k], v)) continue;
     if (!WRITE_OK.some(re => re.test(k))) { skipped.push(k); continue; }
     const i = k.lastIndexOf('/'), collection = k.slice(0, i), doc_id = k.slice(i + 1), file_path = path.join(OUT, 'w', k.replace(/\//g, '__') + '.json');
-    if (k in seed) { const d = diff(seed[k], v); if (!Object.keys(d).length) continue; fs.writeFileSync(file_path, JSON.stringify(d)); writes.push({ op: 'update', collection, doc_id, file_path }); }
-    else if (CREATE_OK.some(re => re.test(k))) { fs.writeFileSync(file_path, JSON.stringify(v)); writes.push({ op: 'set', collection, doc_id, file_path }); }
+    // ghi cả tài liệu (op set) kèm ifVersion đã đọc – dùng cho db_write_files; tài liệu mới: không ifVersion
+    if (k in seed) { const d = diff(seed[k], v); if (!Object.keys(d).length) continue; fs.writeFileSync(file_path, JSON.stringify(v)); writes.push({ op: 'set', path: k, file_path, ifVersion: VER[k], collection, doc_id }); }
+    else if (CREATE_OK.some(re => re.test(k))) { fs.writeFileSync(file_path, JSON.stringify(v)); writes.push({ op: 'set', path: k, file_path, collection, doc_id }); }
     else skipped.push(k + ' (chưa tải về)');
   }
   for (const k of Object.keys(seed)) if (!(k in res.store)) skipped.push(k + ' (trang xóa – bỏ qua)');
