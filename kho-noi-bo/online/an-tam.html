@@ -7076,7 +7076,10 @@ const Backend = (() => {
   // Lệnh sản xuất: kho/NVL/docs/<id> {kind: 'lsx', date, title, data: {no, tp, tp_name, tp_unit, qty, mode, lines: [{c, per, need}], voucher_id, voucher_no, extra: [mã phiếu xuất bổ sung]}}
   // Lập lệnh = tự lập phiếu xuất NVL (PXK) theo định mức × số lượng; NVL thiếu tồn thì chỉ xuất phần còn tồn (hoặc xuất đủ nếu chọn).
   const r6 = x => Math.round(x * 1e6) / 1e6;
-  const bomList = () => live(st.bom).map(([code, b]) => Object.assign({ code }, b)).sort((a, b) => a.code.localeCompare(b.code));
+  // Định mức có hiệu lực theo ngày: next = {from, lines} dùng từ ngày from; prev = {until, lines} dùng cho ngày đến hết until
+  const bomLines = (b, d) => (!b ? [] : b.prev && d <= b.prev.until ? b.prev.lines : b.next && d >= b.next.from ? b.next.lines : b.lines) || [];
+  const bomList = () => live(st.bom).map(([code, b]) => Object.assign({ code }, b, { lines: bomLines(b, today()),
+    pending: b.next && today() < b.next.from ? `Từ ${b.next.from.split('-').reverse().join('/')} áp dụng định mức mới${b.next.note ? ': ' + b.next.note : ''}` : '' })).sort((a, b) => a.code.localeCompare(b.code));
   async function tpProducts() {
     let p = st.products.TP;
     if (!p || !Object.keys(p).length) {
@@ -7102,6 +7105,11 @@ const Backend = (() => {
       });
       if (!lines.length) throw new ApiError(400, 'Định mức chưa có NVL nào');
       const rec = { name: text(body.name) || code, unit: text(body.unit), lines, note: text(body.note), src: text(body.src) || 'Sửa trên web', updated_at: nowStr() };
+      const old = (st.bom || {})[code], t = today();
+      // giữ định mức theo ngày: sửa trước ngày hiệu lực thì chỉ sửa định mức hiện tại; sau ngày hiệu lực thì định mức cũ chuyển thành prev
+      if (old && old.next && t < old.next.from) rec.next = old.next;
+      else if (old && old.next) rec.prev = { until: addDays(old.next.from, -1), lines: old.lines };
+      else if (old && old.prev) rec.prev = old.prev;
       await mergeInto(ref.bom(), { b: { [code]: rec } }, { b: {} });
       st.bom = Object.assign({}, st.bom, { [code]: rec });
       await log('Lưu định mức NVL', code, `${lines.length} NVL`, 'NVL');
@@ -7120,7 +7128,7 @@ const Backend = (() => {
     const b = (st.bom || {})[code];
     if (!b) throw new ApiError(400, `Thành phẩm ${code} chưa có định mức NVL – khai báo ở Sản xuất › Định mức NVL`);
     const pm = productMap('NVL'), stock = stockMap('NVL', { until: d, exclude });
-    const rows = (b.lines || []).map(l => {
+    const rows = bomLines(b, d).map(l => {
       const p = pm[l.c] || null, per = num(l.q), need = r6(per * qty), have = r6(stock[l.c] || 0), after = r6(have - need);
       const min = p && p.min_qty !== null && p.min_qty !== undefined ? p.min_qty : null;
       const warn = !p ? 'Chưa có mã trong kho NVL' : after < -1e-9 ? 'Thiếu' : min !== null && after < min - 1e-9 ? 'Dưới tồn tối thiểu' : '';
@@ -7295,7 +7303,7 @@ const Backend = (() => {
       if (!x || x.kind !== 'lsx') throw new ApiError(404, 'Không tìm thấy lệnh sản xuất');
       const D = x.data || {}, iss = lsxIssued(D), adj = D.adj || {};
       let plan = null;
-      try { plan = lsxPlan(D.tp, D.qty, today()); } catch (e) { plan = null; }
+      try { plan = lsxPlan(D.tp, D.qty, x.date || today()); } catch (e) { plan = null; }
       const pm = productMap('NVL'), stock = stockMap('NVL', {});
       const rows = (D.lines || []).map(l => {
         const p = pm[l.c] || {}, got = iss.got[l.c] || 0, target = l.c in adj ? adj[l.c] : l.need, left = r6(Math.max(0, target - got)), have = r6(stock[l.c] || 0);
@@ -11837,7 +11845,7 @@ async function viewBom(main) {
       <th class="num">Giá NVL / ĐVT (đ)</th><th>Ghi chú</th><th></th></tr></thead><tbody>
       ${rows.map(b => `<tr class="clickable" data-code="${esc(b.code)}"><td class="nowrap"><b>${esc(b.code)}</b>${VIEW ? '' : '<div style="margin-top:6px"><button class="btn sm" data-edit>✏ Sửa định mức</button></div>'}</td><td>${esc(b.name)}</td><td>${esc(b.unit)}</td>
         <td class="small">${(b.lines || []).map(l => { const p = productByCode(l.c); return `${p ? esc(p.name) : `<span class="neg">${esc(l.c)} (không có mã)</span>`}: <b>${fmt(l.q, 6)}</b> ${esc(p ? p.unit : '')}`; }).join('<br>')}</td>
-        <td class="num">${money(bomCost(b))}</td><td class="small">${esc(b.note || '')}</td>
+        <td class="num">${money(bomCost(b))}</td><td class="small">${esc(b.note || '')}${b.pending ? `<div class="warn-text"><b>${esc(b.pending)}</b></div>` : ''}</td>
         <td class="nowrap"><a class="btn sm primary" href="#/lsx/moi?code=${encodeURIComponent(b.code)}">Lập lệnh SX</a></td></tr>`).join('')}
       </tbody></table></div><p class="hint">${rows.length} thành phẩm có định mức. Bấm <b>✏ Sửa định mức</b> (hoặc bấm vào dòng) để đổi lượng NVL, thêm / bớt NVL; lệnh sản xuất lập sau đó dùng định mức mới (lệnh đã lập giữ nguyên).${none.length ? ` Chưa có định mức: ${none.map(t => esc(t.code)).join(', ')}.` : ''}</p>`;
     $$('#b-list tr[data-code]').forEach(tr => tr.onclick = e => { if (!e.target.closest('a') && (!e.target.closest('button') || e.target.closest('[data-edit]'))) edit(list.find(b => b.code === tr.dataset.code)); });
