@@ -210,18 +210,25 @@ const Backend = (() => {
   }
   function subscribe(list, query, onData, key) {
     return new Promise(resolve => {
-      let first = true, last = null;
-      const unsub = query.onSnapshot(snap => {
+      let first = true, last = null, timer = 0, stopped = false;
+      const got = snap => {
         const k = snapKey(snap);
         if (k === last) return; // lần giao lại không đổi gì (bản nháp từ bộ nhớ đệm → bản chính thức)
         last = k;
         onData(snap);
         if (first) { first = false; resolve(); } else if (!(snap.metadata && snap.metadata.hasPendingWrites)) remote();
-      }, err => {
+      };
+      // không theo dõi được (vd. quá nhiều kết nối đang mở: resource_exhausted) → tự đọc lại mỗi 20 giây, dữ liệu không bị trống
+      const poll = async () => {
+        if (stopped) return;
+        try { got(await query.get()); } catch (e) { console.warn('db poll', key, e); if (first) { first = false; resolve(); } }
+        if (!stopped) timer = setTimeout(poll, 20000);
+      };
+      const unsub = query.onSnapshot(got, err => {
         console.warn('db subscription', key, err);
-        if (first) { first = false; resolve(); }
+        if (!timer && !stopped) poll();
       });
-      list.push(unsub);
+      list.push(() => { stopped = true; clearTimeout(timer); try { unsub(); } catch (e) { /* đã dừng */ } });
       setTimeout(() => { if (first) { first = false; resolve(); } }, 15000);
     });
   }
@@ -1020,6 +1027,7 @@ const Backend = (() => {
   async function gasCfg() { try { return docData(await ref.gas().get()) || {}; } catch (e) { throw dbError(e); } }
   const GAS_ID = /^[A-Za-z0-9_-]{10,80}$/;
   async function gasExport() {
+    if (!Object.values(drivers()).some(d => d && d.pin)) { try { st.settings = (docData(await ref.settings().get()) || {}).s || st.settings; } catch (e) { console.warn('đọc cài đặt', e); } }
     const drv = drivers(), out = { v: 1, at: nowStr(), drivers: {}, days: {}, deliveries: {}, km: {}, locations: await locationsAll(), purge: Object.keys((await gasCfg()).skip || {}).slice(-500) };
     Object.entries(drv).forEach(([id, d]) => { if (d && d.pin) out.drivers[id] = { nick: d.nick || '', name: d.name || '', phone: d.phone || '', active: d.active !== false, pin: d.pin, salt: d.salt || '' }; });
     const t = today(), from = vnDay(Date.now() / 1000 - 3 * 86400), to = vnDay(Date.now() / 1000 + 2 * 86400);

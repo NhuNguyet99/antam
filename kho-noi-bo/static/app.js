@@ -99,6 +99,7 @@ async function gasSync(ask) {
     }
     // 2) tuyến, đơn, tài khoản giao hàng cho trang Google (chỉ ghi khi có thay đổi)
     const ex = await api('GET', '/gas/export');
+    if (!Object.keys(ex.drivers || {}).length) throw new Error('chưa đọc được danh sách người giao – không gửi tệp trống sang Giao hàng');
     const h = strHash(JSON.stringify(Object.assign({}, ex, { at: '' })));
     if (h !== gasSync.hash) {
       const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '');
