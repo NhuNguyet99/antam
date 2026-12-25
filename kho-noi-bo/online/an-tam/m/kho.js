@@ -1220,6 +1220,12 @@ const Backend = (() => {
       if (!hit || (await pinHash(hit[1].salt || '', pin)) !== hit[1].pin) { await sleep(500); throw new ApiError(401, 'Sai nick hoặc mã PIN'); }
       return { token: `${hit[0]}.${hit[1].pin.slice(0, 24)}`, driver: publicDriver(hit[0], hit[1]) };
     }
+    // trang An Tâm: tài khoản An Tâm trùng nick người giao → vào thẳng, không nhập PIN
+    if (action === 'acc' && method === 'POST') {
+      const hit = ACC && Object.entries(drivers()).find(([, d]) => normNick(d.nick) === normNick(ACC.name) && d.active !== false && d.pin);
+      if (!hit) throw new ApiError(404, 'Tài khoản An Tâm này chưa gắn với người giao');
+      return { token: `${hit[0]}.${hit[1].pin.slice(0, 24)}`, driver: publicDriver(hit[0], hit[1]) };
+    }
     const [id, me] = ghAuth(token);
     await ensureGiaoData();
     const drv = drivers();
@@ -2419,7 +2425,7 @@ const GiaoHang = (() => {
       <main id="gh-main" class="gh-main"><p class="gh-muted">Đang tải…</p></main>
       <div id="gh-toasts" class="gh-toasts"></div>`;
     $('#gh-name').textContent = st.driver ? st.driver.name || st.driver.nick : '';
-    $('#gh-logout').onclick = () => logout();
+    $('#gh-logout').onclick = () => { const lo = window.ANTAM_ACC && (() => { try { return parent.antamLogout; } catch (e) { return null; } })(); if (lo) { trkStop(); store('token', null); store('driver', null); return lo(); } logout(); };
     if (st.onExit && st.exitInHeader) $('#gh-exit').onclick = () => exit();
     $('#gh-reload').onclick = () => loadDay();
     $('#gh-prev').onclick = () => setDate(addDays(st.date, -1));
@@ -3278,7 +3284,13 @@ const GiaoHang = (() => {
     st.token = store('token') || ''; st.driver = store('driver') || null;
     outbox.list = Array.isArray(store('outbox')) ? store('outbox') : [];
     st.date = isoDate();
-    if (st.token) await showMain(); else drawLogin();
+    if (!st.token && window.ANTAM_ACC) {
+      // trang An Tâm: đã đăng nhập tài khoản chung → không đăng nhập lại
+      const r = await call('POST', 'acc').catch(() => null);
+      if (r) { st.token = r.token; st.driver = r.driver; store('token', st.token); store('driver', st.driver); store('nick', r.driver.nick); }
+      else if (window.ANTAM_ACC.lv === 'ql' && st.onExit) return exit(); // quản lý (không phải người giao): vào phần quản lý giao hàng
+    }
+    if (st.token) await showMain(); else drawLogin(window.ANTAM_ACC ? 'Tài khoản ' + (window.ANTAM_ACC.label || window.ANTAM_ACC.name) + ' chưa gắn với người giao: nhập nick và PIN người giao (hoặc nhờ quản lý đặt nick người giao trùng tên đăng nhập An Tâm).' : '');
   }
   function onRemoteChange() { if (st.root && st.token && $('#gh-main') && !st.busy && !st.panel) loadDay(true); }
   return { start, onRemoteChange, stop: () => { stopTimer(); trkStop(); } };

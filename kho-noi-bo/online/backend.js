@@ -1219,6 +1219,12 @@ const Backend = (() => {
       if (!hit || (await pinHash(hit[1].salt || '', pin)) !== hit[1].pin) { await sleep(500); throw new ApiError(401, 'Sai nick hoặc mã PIN'); }
       return { token: `${hit[0]}.${hit[1].pin.slice(0, 24)}`, driver: publicDriver(hit[0], hit[1]) };
     }
+    // trang An Tâm: tài khoản An Tâm trùng nick người giao → vào thẳng, không nhập PIN
+    if (action === 'acc' && method === 'POST') {
+      const hit = ACC && Object.entries(drivers()).find(([, d]) => normNick(d.nick) === normNick(ACC.name) && d.active !== false && d.pin);
+      if (!hit) throw new ApiError(404, 'Tài khoản An Tâm này chưa gắn với người giao');
+      return { token: `${hit[0]}.${hit[1].pin.slice(0, 24)}`, driver: publicDriver(hit[0], hit[1]) };
+    }
     const [id, me] = ghAuth(token);
     await ensureGiaoData();
     const drv = drivers();
